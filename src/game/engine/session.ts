@@ -1,0 +1,206 @@
+import { DEFAULT_ORB_COLORS } from './constants';
+import { cloneBoard, generateBoard, getCell } from './board';
+import {
+  cloneConnection,
+  createEmptyConnection,
+  extendConnection,
+  getConnectionCells,
+  startConnection,
+  validateConnection,
+} from './connection';
+import {
+  applyObjectiveProgress,
+  checkGameOver,
+  checkLevelCompletion,
+  cloneObjectives,
+} from './objectives';
+import { applyGravity, refillBoard, removeConnectedOrbs } from './resolve';
+import { createSeededRng, normalizeSeed } from './rng';
+import { calculateScore } from './score';
+import type {
+  CellPosition,
+  Connection,
+  GameState,
+  Level,
+  MoveResult,
+  Objective,
+  Orb,
+} from '../types/engine';
+
+export function createDefaultLevel(overrides: Partial<Level> = {}): Level {
+  const objectives: Objective[] = overrides.objectives ?? [
+    {
+      id: 'score-target',
+      kind: 'score',
+      target: 400,
+      progress: 0,
+    },
+  ];
+
+  return {
+    id: overrides.id ?? 'engine-default',
+    name: overrides.name ?? 'Default Orbit',
+    rows: overrides.rows ?? 7,
+    cols: overrides.cols ?? 7,
+    colors: overrides.colors ?? [...DEFAULT_ORB_COLORS],
+    moveLimit: overrides.moveLimit ?? 20,
+    objectives: cloneObjectives(objectives),
+    seed: normalizeSeed(overrides.seed ?? 1),
+  };
+}
+
+export function createGameState(level: Level): GameState {
+  const rng = createSeededRng(level.seed);
+  const board = generateBoard({
+    rows: level.rows,
+    cols: level.cols,
+    colors: level.colors,
+    rng: rng.next,
+    seed: rng.getState(),
+    requirePlayable: true,
+  });
+
+  return {
+    levelId: level.id,
+    board,
+    colors: [...level.colors],
+    score: 0,
+    movesUsed: 0,
+    movesRemaining: Math.max(0, level.moveLimit),
+    objectives: cloneObjectives(level.objectives).map((objective) => ({
+      ...objective,
+      progress: 0,
+    })),
+    selectedConnection: createEmptyConnection(),
+    status: 'playing',
+    rngState: rng.getState(),
+  };
+}
+
+export function cloneGameState(state: GameState): GameState {
+  return {
+    ...state,
+    board: cloneBoard(state.board),
+    colors: [...state.colors],
+    objectives: cloneObjectives(state.objectives),
+    selectedConnection: cloneConnection(state.selectedConnection),
+  };
+}
+
+function withStatus(state: GameState): GameState {
+  if (checkLevelCompletion(state.objectives)) {
+    return { ...state, status: 'completed' };
+  }
+
+  if (
+    checkGameOver({
+      movesRemaining: state.movesRemaining,
+      objectives: state.objectives,
+      board: state.board,
+    })
+  ) {
+    return { ...state, status: 'failed' };
+  }
+
+  return { ...state, status: 'playing' };
+}
+
+export function selectConnectionCell(state: GameState, position: CellPosition): GameState {
+  if (state.status !== 'playing') {
+    return cloneGameState(state);
+  }
+
+  const next = cloneGameState(state);
+  next.selectedConnection =
+    next.selectedConnection.cells.length === 0
+      ? startConnection(next.board, position)
+      : extendConnection(next.board, next.selectedConnection, position);
+  return next;
+}
+
+export function clearSelectedConnection(state: GameState): GameState {
+  const next = cloneGameState(state);
+  next.selectedConnection = createEmptyConnection();
+  return next;
+}
+
+function collectOrbs(state: GameState, connection: Connection): Orb[] {
+  const orbs: Orb[] = [];
+
+  for (const position of connection.cells) {
+    const orb = getCell(state.board, position)?.orb;
+    if (orb) {
+      orbs.push({ ...orb });
+    }
+  }
+
+  return orbs;
+}
+
+export function applyMove(
+  state: GameState,
+  connection: Connection | readonly CellPosition[] = state.selectedConnection,
+): MoveResult {
+  if (state.status !== 'playing') {
+    return {
+      accepted: false,
+      reason: 'levelOver',
+      scoreGained: 0,
+      removedCount: 0,
+      state: cloneGameState(state),
+    };
+  }
+
+  const path = getConnectionCells(connection);
+  const validation = validateConnection(state.board, path);
+
+  if (!validation.valid) {
+    return {
+      accepted: false,
+      reason: validation.reason,
+      scoreGained: 0,
+      removedCount: 0,
+      state: cloneGameState(state),
+    };
+  }
+
+  const resolvedConnection: Connection = {
+    cells: path.map((position) => ({ row: position.row, col: position.col })),
+    color: validation.color,
+  };
+  const removedOrbs = collectOrbs(state, resolvedConnection);
+  const scoreGained = calculateScore(resolvedConnection);
+  const rng = createSeededRng(state.rngState);
+
+  const cleared = removeConnectedOrbs(state.board, resolvedConnection);
+  const settled = applyGravity(cleared);
+  const refilled = refillBoard(settled, {
+    colors: state.colors,
+    rng: rng.next,
+    seed: rng.getState(),
+    requirePlayable: true,
+  });
+
+  const nextScore = state.score + scoreGained;
+  const nextState = withStatus({
+    ...cloneGameState(state),
+    board: refilled,
+    score: nextScore,
+    movesUsed: state.movesUsed + 1,
+    movesRemaining: Math.max(0, state.movesRemaining - 1),
+    objectives: applyObjectiveProgress(state.objectives, {
+      score: nextScore,
+      removedOrbs,
+    }),
+    selectedConnection: createEmptyConnection(),
+    rngState: rng.getState(),
+  });
+
+  return {
+    accepted: true,
+    reason: null,
+    scoreGained,
+    removedCount: removedOrbs.length,
+    state: nextState,
+  };
+}

@@ -1,2 +1,43 @@
-export { BOARD_PADDING, CORE_RADIUS_RATIO, MAX_STARS, ORB_RADIUS, RING_STROKE } from './constants';
+export {
+  ADJACENT_OFFSETS,
+  BOARD_PADDING,
+  CORE_RADIUS_RATIO,
+  DEFAULT_BOARD_COLS,
+  DEFAULT_BOARD_ROWS,
+  DEFAULT_ORB_COLORS,
+  MAX_STARS,
+  MIN_CONNECTION_LENGTH,
+  ORB_RADIUS,
+  RING_STROKE,
+  SCORE_FACTOR,
+} from './constants';
 export { createBoardLayout, ringIndexFromPoint } from './layout';
+export { areCellsAdjacent, getAdjacentCells } from './adjacency';
+export {
+  cloneBoard,
+  createBoardFromGrid,
+  createEmptyBoard,
+  ensurePlayableBoard,
+  generateBoard,
+  getCell,
+  hasValidMove,
+  isBoardFilled,
+} from './board';
+export {
+  createEmptyConnection,
+  extendConnection,
+  isValidConnection,
+  startConnection,
+  validateConnection,
+} from './connection';
+export { calculateScore } from './score';
+export { applyGravity, refillBoard, removeConnectedOrbs } from './resolve';
+export { checkGameOver, checkLevelCompletion } from './objectives';
+export {
+  applyMove,
+  clearSelectedConnection,
+  createDefaultLevel,
+  createGameState,
+  selectConnectionCell,
+} from './session';
+export { createSeededRng } from './rng';
