@@ -21,6 +21,7 @@ type ProgressState = {
   claimDailyReward: () => boolean;
   addCoins: (amount: number) => void;
   resetProgress: () => void;
+  recordLevelResult: (levelId: string, stars: number) => void;
   setHasHydrated: (value: boolean) => void;
 };
 
@@ -65,6 +66,19 @@ export const useProgressStore = create<ProgressState>()(
           dailyClaimedDate: null,
           dailyAttemptedDate: null,
         }),
+      recordLevelResult: (levelId, stars) => {
+        const numericId = Number(levelId);
+        if (!Number.isFinite(numericId)) {
+          return;
+        }
+        set((state) => ({
+          starsByLevel: {
+            ...state.starsByLevel,
+            [levelId]: Math.max(state.starsByLevel[levelId] ?? 0, stars),
+          },
+          highestUnlocked: Math.max(state.highestUnlocked, numericId + 1),
+        }));
+      },
       setHasHydrated: (value) => set({ hasHydrated: value }),
     }),
     {

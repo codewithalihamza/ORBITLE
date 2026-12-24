@@ -12,6 +12,8 @@ export {
   SCORE_FACTOR,
 } from './constants';
 export { createBoardLayout, ringIndexFromPoint } from './layout';
+export { cellCenter, cellKey, createGridLayout, pointToCell } from './grid-layout';
+export type { GridLayout } from './grid-layout';
 export { areCellsAdjacent, getAdjacentCells } from './adjacency';
 export {
   cloneBoard,

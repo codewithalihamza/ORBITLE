@@ -1,0 +1,178 @@
+/* eslint-disable react-hooks/immutability, react-hooks/set-state-in-effect -- Reanimated shared values are updated from layout effects here. */
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Easing, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
+
+import { cellCenter, type GridLayout } from '@/game/engine/grid-layout';
+import type { Board, CellPosition, OrbColor } from '@/game/types';
+
+export type OrbSprite = {
+  id: string;
+  color: OrbColor;
+  row: number;
+  col: number;
+};
+
+export type TransitionSnapshot = Record<
+  string,
+  {
+    x: number;
+    y: number;
+    opacity: number;
+    scale: number;
+  }
+>;
+
+function collectSprites(board: Board): OrbSprite[] {
+  const sprites: OrbSprite[] = [];
+
+  for (let row = 0; row < board.rows; row += 1) {
+    for (let col = 0; col < board.cols; col += 1) {
+      const orb = board.cells[row]?.[col]?.orb;
+      if (!orb) {
+        continue;
+      }
+      sprites.push({
+        id: orb.id,
+        color: orb.color,
+        row,
+        col,
+      });
+    }
+  }
+
+  return sprites;
+}
+
+function snapshotFromBoard(board: Board, layout: GridLayout): TransitionSnapshot {
+  const snapshot: TransitionSnapshot = {};
+  for (const sprite of collectSprites(board)) {
+    const center = cellCenter(layout, { row: sprite.row, col: sprite.col });
+    snapshot[sprite.id] = {
+      x: center.x,
+      y: center.y,
+      opacity: 1,
+      scale: 1,
+    };
+  }
+  return snapshot;
+}
+
+export function useOrbTransition(board: Board, layout: GridLayout, reducedMotion: boolean) {
+  const sprites = collectSprites(board);
+  const [burstSprites, setBurstSprites] = useState<OrbSprite[]>([]);
+  const progress = useSharedValue(1);
+  const fromSnapshot = useSharedValue<TransitionSnapshot>({});
+  const toSnapshot = useSharedValue<TransitionSnapshot>({});
+  const poppingIds = useSharedValue<string[]>([]);
+  const popProgress = useSharedValue(1);
+  const previousBoard = useRef(board);
+
+  const syncStatic = useCallback(() => {
+    const snapshot = snapshotFromBoard(board, layout);
+    fromSnapshot.value = snapshot;
+    toSnapshot.value = snapshot;
+    progress.value = 1;
+    popProgress.value = 1;
+    poppingIds.value = [];
+    setBurstSprites([]);
+  }, [board, fromSnapshot, layout, popProgress, poppingIds, progress, toSnapshot]);
+
+  const clearBurst = useCallback(() => {
+    setBurstSprites([]);
+  }, []);
+
+  useEffect(() => {
+    syncStatic();
+  }, [syncStatic]);
+
+  useEffect(() => {
+    if (reducedMotion) {
+      syncStatic();
+      previousBoard.current = board;
+      return;
+    }
+
+    const previous = previousBoard.current;
+    if (previous === board) {
+      return;
+    }
+
+    const previousSprites = collectSprites(previous);
+    const nextSprites = collectSprites(board);
+    const previousIds = new Set(previousSprites.map((sprite) => sprite.id));
+    const nextIds = new Set(nextSprites.map((sprite) => sprite.id));
+
+    const removed = previousSprites.filter((sprite) => !nextIds.has(sprite.id));
+    const from = snapshotFromBoard(previous, layout);
+    const to = snapshotFromBoard(board, layout);
+
+    for (const sprite of nextSprites) {
+      if (!previousIds.has(sprite.id)) {
+        const target = cellCenter(layout, { row: sprite.row, col: sprite.col });
+        from[sprite.id] = {
+          x: target.x,
+          y: target.y - layout.cellSize * 1.25,
+          opacity: 0,
+          scale: 0.85,
+        };
+      }
+    }
+
+    fromSnapshot.value = from;
+    toSnapshot.value = to;
+    progress.value = 0;
+    poppingIds.value = removed.map((sprite) => sprite.id);
+    popProgress.value = 0;
+    setBurstSprites(removed);
+
+    progress.value = withTiming(1, {
+      duration: 320,
+      easing: Easing.out(Easing.cubic),
+    });
+    popProgress.value = withDelay(
+      40,
+      withTiming(1, { duration: 220, easing: Easing.in(Easing.cubic) }, (finished) => {
+        if (finished) {
+          poppingIds.value = [];
+        }
+      }),
+    );
+
+    const burstTimer = globalThis.setTimeout(() => {
+      clearBurst();
+    }, 280);
+
+    previousBoard.current = board;
+
+    return () => {
+      globalThis.clearTimeout(burstTimer);
+    };
+  }, [
+    board,
+    clearBurst,
+    fromSnapshot,
+    layout,
+    poppingIds,
+    popProgress,
+    progress,
+    reducedMotion,
+    syncStatic,
+    toSnapshot,
+  ]);
+
+  const activeIds = new Set(sprites.map((sprite) => sprite.id));
+  const renderSprites = [...sprites, ...burstSprites.filter((sprite) => !activeIds.has(sprite.id))];
+
+  return {
+    sprites: renderSprites,
+    progress,
+    popProgress,
+    poppingIds,
+    fromSnapshot,
+    toSnapshot,
+  };
+}
+
+export function cellIsSelected(position: CellPosition, selected: readonly CellPosition[]): boolean {
+  return selected.some((cell) => cell.row === position.row && cell.col === position.col);
+}

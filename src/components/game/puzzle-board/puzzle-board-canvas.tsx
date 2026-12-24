@@ -1,0 +1,271 @@
+import { memo, useCallback, useEffect, useMemo } from 'react';
+import { StyleSheet, View } from 'react-native';
+import { Canvas, Group, Path, RoundedRect, Skia, useClock } from '@shopify/react-native-skia';
+import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
+import { runOnJS, useDerivedValue, useSharedValue } from 'react-native-reanimated';
+
+import { PuzzleOrb } from './puzzle-orb';
+import { cellIsSelected, useOrbTransition } from './use-orb-transition';
+import { createGridLayout, pointToCell } from '@/game/engine/grid-layout';
+import { engineOrbToTone } from '@/game/visual/orb-tone';
+import { usePuzzleStore, useSettingsStore } from '@/store';
+import { orbTones, palette } from '@/theme';
+import type { CellPosition } from '@/game/types';
+
+export type PuzzleBoardCanvasProps = {
+  size: number;
+};
+
+function PuzzleBoardCanvasComponent({ size }: PuzzleBoardCanvasProps) {
+  const reducedMotion = useSettingsStore((state) => state.reducedMotion);
+  const gameState = usePuzzleStore((state) => state.gameState);
+  const tryExtendSelection = usePuzzleStore((state) => state.tryExtendSelection);
+  const clearSelection = usePuzzleStore((state) => state.clearSelection);
+  const commitSelection = usePuzzleStore((state) => state.commitSelection);
+  const setResolvingMove = usePuzzleStore((state) => state.setResolvingMove);
+  const isPaused = usePuzzleStore((state) => state.isPaused);
+  const isResolvingMove = usePuzzleStore((state) => state.isResolvingMove);
+
+  const layout = useMemo(() => createGridLayout(size), [size]);
+  const board = gameState?.board;
+  const selectedCells = useMemo(
+    () => gameState?.selectedConnection.cells ?? [],
+    [gameState?.selectedConnection.cells],
+  );
+  const connectionColor = gameState?.selectedConnection.color;
+
+  const layoutMetrics = useSharedValue({
+    originX: layout.originX,
+    originY: layout.originY,
+    cellSize: layout.cellSize,
+  });
+  const selectionShared = useSharedValue<CellPosition[]>([]);
+  const pointerX = useSharedValue(0);
+  const pointerY = useSharedValue(0);
+  const isDragging = useSharedValue(false);
+  const clock = useClock();
+
+  useEffect(() => {
+    layoutMetrics.value = {
+      originX: layout.originX,
+      originY: layout.originY,
+      cellSize: layout.cellSize,
+    };
+  }, [layout, layoutMetrics]);
+
+  useEffect(() => {
+    selectionShared.value = selectedCells.map((cell) => ({ row: cell.row, col: cell.col }));
+  }, [selectedCells, selectionShared]);
+
+  const transition = useOrbTransition(board ?? createEmptyFallbackBoard(), layout, reducedMotion);
+
+  const strokeColor = useMemo(() => {
+    if (!connectionColor) {
+      return palette.cyan;
+    }
+    return orbTones[engineOrbToTone[connectionColor]].mid;
+  }, [connectionColor]);
+
+  const connectionPath = useDerivedValue(() => {
+    'worklet';
+    const builder = Skia.PathBuilder.Make();
+    const cells = selectionShared.value;
+    const { originX, originY, cellSize } = layoutMetrics.value;
+    if (cells.length === 0) {
+      return builder.build();
+    }
+
+    const first = cells[0];
+    if (!first) {
+      return builder.build();
+    }
+
+    builder.moveTo(originX + (first.col + 0.5) * cellSize, originY + (first.row + 0.5) * cellSize);
+
+    for (let index = 1; index < cells.length; index += 1) {
+      const cell = cells[index];
+      if (!cell) {
+        continue;
+      }
+      builder.lineTo(originX + (cell.col + 0.5) * cellSize, originY + (cell.row + 0.5) * cellSize);
+    }
+
+    if (isDragging.value) {
+      builder.lineTo(pointerX.value, pointerY.value);
+    }
+
+    return builder.build();
+  });
+
+  const handleBegin = useCallback(
+    (x: number, y: number) => {
+      if (!board || isPaused || isResolvingMove || gameState?.status !== 'playing') {
+        return;
+      }
+      clearSelection();
+      const cell = pointToCell(layout, x, y);
+      if (cell && board.cells[cell.row]?.[cell.col]?.orb) {
+        tryExtendSelection(cell);
+      }
+    },
+    [
+      board,
+      clearSelection,
+      gameState?.status,
+      isPaused,
+      isResolvingMove,
+      layout,
+      tryExtendSelection,
+    ],
+  );
+
+  const handleMove = useCallback(
+    (x: number, y: number) => {
+      if (!board || isPaused || isResolvingMove || gameState?.status !== 'playing') {
+        return;
+      }
+      const cell = pointToCell(layout, x, y);
+      if (cell && board.cells[cell.row]?.[cell.col]?.orb) {
+        tryExtendSelection(cell);
+      }
+    },
+    [board, gameState?.status, isPaused, isResolvingMove, layout, tryExtendSelection],
+  );
+
+  const handleFinalize = useCallback(() => {
+    if (!board || isPaused || isResolvingMove || gameState?.status !== 'playing') {
+      clearSelection();
+      return;
+    }
+    setResolvingMove(true);
+    const result = commitSelection();
+    const waitMs = result?.accepted ? 340 : 0;
+    globalThis.setTimeout(() => {
+      setResolvingMove(false);
+    }, waitMs);
+  }, [
+    board,
+    clearSelection,
+    commitSelection,
+    gameState?.status,
+    isPaused,
+    isResolvingMove,
+    setResolvingMove,
+  ]);
+
+  const pan = usePanGesture({
+    enabled: Boolean(board) && !isPaused && !isResolvingMove && gameState?.status === 'playing',
+    minDistance: 0,
+    onBegin: (event) => {
+      isDragging.set(true);
+      pointerX.set(event.x);
+      pointerY.set(event.y);
+      runOnJS(handleBegin)(event.x, event.y);
+    },
+    onUpdate: (event) => {
+      pointerX.set(event.x);
+      pointerY.set(event.y);
+      runOnJS(handleMove)(event.x, event.y);
+    },
+    onFinalize: () => {
+      isDragging.set(false);
+      runOnJS(handleFinalize)();
+    },
+  });
+
+  if (!board || !gameState) {
+    return <View style={[styles.shell, { width: size, height: size }]} />;
+  }
+
+  const cellTiles = [];
+  for (let row = 0; row < layout.rows; row += 1) {
+    for (let col = 0; col < layout.cols; col += 1) {
+      const x = layout.originX + col * layout.cellSize;
+      const y = layout.originY + row * layout.cellSize;
+      cellTiles.push(
+        <RoundedRect
+          key={`cell-${row}-${col}`}
+          x={x + 2}
+          y={y + 2}
+          width={layout.cellSize - 4}
+          height={layout.cellSize - 4}
+          r={layout.cellSize * 0.22}
+          color="rgba(255,255,255,0.03)"
+        />,
+      );
+    }
+  }
+
+  return (
+    <View style={[styles.shell, { width: size, height: size }]}>
+      <GestureDetector gesture={pan}>
+        <View style={{ width: size, height: size }}>
+          <Canvas style={{ width: size, height: size }}>
+            <RoundedRect
+              x={layout.originX - 6}
+              y={layout.originY - 6}
+              width={layout.gridWidth + 12}
+              height={layout.gridHeight + 12}
+              r={22}
+              color={palette.deep}
+            />
+            <Group>{cellTiles}</Group>
+            {selectedCells.length > 0 ? (
+              <Path
+                path={connectionPath}
+                style="stroke"
+                strokeWidth={layout.cellSize * 0.11}
+                color={strokeColor}
+                strokeCap="round"
+                strokeJoin="round"
+                opacity={0.92}
+              />
+            ) : null}
+            {transition.sprites.map((sprite) => {
+              const selected = cellIsSelected({ row: sprite.row, col: sprite.col }, selectedCells);
+              return (
+                <PuzzleOrb
+                  key={sprite.id}
+                  id={sprite.id}
+                  color={sprite.color}
+                  radius={layout.orbRadius}
+                  clock={clock}
+                  motionProgress={transition.progress}
+                  popProgress={transition.popProgress}
+                  poppingIds={transition.poppingIds}
+                  fromSnapshot={transition.fromSnapshot}
+                  toSnapshot={transition.toSnapshot}
+                  selected={selected}
+                  reducedMotion={reducedMotion}
+                />
+              );
+            })}
+          </Canvas>
+        </View>
+      </GestureDetector>
+    </View>
+  );
+}
+
+function createEmptyFallbackBoard() {
+  return {
+    rows: 7,
+    cols: 7,
+    nextOrbId: 1,
+    cells: Array.from({ length: 7 }, (_, row) =>
+      Array.from({ length: 7 }, (_, col) => ({ row, col, orb: null })),
+    ),
+  };
+}
+
+export const PuzzleBoardCanvas = memo(PuzzleBoardCanvasComponent);
+
+const styles = StyleSheet.create({
+  shell: {
+    alignSelf: 'center',
+    borderRadius: 24,
+    overflow: 'hidden',
+  },
+});
+
+export default PuzzleBoardCanvas;
