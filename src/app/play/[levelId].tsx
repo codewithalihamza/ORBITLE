@@ -13,10 +13,10 @@ import { Screen } from '@/components/ui/screen';
 import { BOOSTERS, isTargetingBooster, type BoosterId } from '@/game/boosters';
 import { objectiveLabel } from '@/game/data/puzzle-config';
 import { cloneGameState } from '@/game/engine/session';
-import { useBoardSize, useGameSession, useGameplayAudio } from '@/game/hooks';
-import { recordLevelCompletedForAds } from '@/services';
+import { useBoardSize, useGameSession, useGameplayAudio, useStoresHydrated } from '@/game/hooks';
+import { playFeedback, recordLevelCompletedForAds } from '@/services';
+import { trackLevelCompleted, trackLevelFailed } from '@/services/analytics';
 import { starsForClear } from '@/game/progression';
-import { playFeedback } from '@/services';
 import { useProgressStore, usePuzzleStore, useSessionStore } from '@/store';
 import { palette, radii, spacing } from '@/theme';
 
@@ -48,8 +48,10 @@ export default function PlayScreen() {
   const resolvedLevelId = Array.isArray(levelId) ? levelId[0] : levelId;
   const resolvedMode = Array.isArray(mode) ? mode[0] : mode;
   const isDailyChallenge = resolvedMode === 'daily';
+  const hydrated = useStoresHydrated();
   const { level, unlocked } = useGameSession(resolvedLevelId, isDailyChallenge);
   const boardSize = useBoardSize();
+  const endPuzzle = usePuzzleStore((state) => state.endPuzzle);
   const gameState = usePuzzleStore((state) => state.gameState);
   const isPaused = usePuzzleStore((state) => state.isPaused);
   const setPaused = usePuzzleStore((state) => state.setPaused);
@@ -91,7 +93,13 @@ export default function PlayScreen() {
         completeDailyPuzzle();
       }
       recordedResult.current = true;
+      void trackLevelCompleted({
+        levelId: level.id,
+        stars,
+        isDailyChallenge: dailyChallenge,
+      });
       playFeedback('levelComplete');
+      endPuzzle();
       router.replace(`/complete/${level.id}`);
       return;
     }
@@ -107,13 +115,19 @@ export default function PlayScreen() {
         movesRemaining: gameState.movesRemaining,
       });
       recordedResult.current = true;
+      void trackLevelFailed({
+        levelId: level.id,
+        isDailyChallenge: dailyChallenge,
+      });
       playFeedback('failure');
+      endPuzzle();
       router.replace(`/failed/${level.id}`);
     }
   }, [
     captureFailedAttempt,
     completeDailyPuzzle,
     dailyChallenge,
+    endPuzzle,
     gameState,
     level,
     recordLevelFailure,
@@ -144,6 +158,21 @@ export default function PlayScreen() {
       playFeedback('tap');
     }
   };
+
+  if (!hydrated) {
+    return (
+      <Screen>
+        <View style={styles.center}>
+          <GameText variant="title" align="center">
+            Restoring orbit
+          </GameText>
+          <GameText variant="body" color={palette.textMuted} align="center">
+            Loading your saved board and progress.
+          </GameText>
+        </View>
+      </Screen>
+    );
+  }
 
   if (!level) {
     return (
@@ -290,6 +319,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    flexWrap: 'wrap',
     gap: spacing.sm,
     marginBottom: spacing.sm,
   },

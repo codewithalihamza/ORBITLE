@@ -4,6 +4,7 @@ import type { StateStorage } from 'zustand/middleware';
 export const STORAGE_KEYS = {
   settings: 'orbitle.settings.v1',
   progress: 'orbitle.progress.v1',
+  attempt: 'orbitle.attempt.v1',
 } as const;
 
 export const zustandStorage: StateStorage = {
@@ -19,5 +20,9 @@ export const zustandStorage: StateStorage = {
 };
 
 export async function clearPersistedGameData(): Promise<void> {
-  await AsyncStorage.multiRemove([STORAGE_KEYS.settings, STORAGE_KEYS.progress]);
+  await AsyncStorage.multiRemove([
+    STORAGE_KEYS.settings,
+    STORAGE_KEYS.progress,
+    STORAGE_KEYS.attempt,
+  ]);
 }

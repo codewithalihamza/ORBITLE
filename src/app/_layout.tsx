@@ -10,8 +10,10 @@ import { useEffect } from 'react';
 import { StyleSheet } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
-import { useAdsBootstrap } from '@/game/hooks';
-import { useProgressStore, useSettingsStore } from '@/store';
+import { AppErrorBoundary } from '@/components/ui/error-boundary';
+import { useAdsBootstrap } from '@/game/hooks/use-ads-bootstrap';
+import { useAnalyticsBootstrap } from '@/game/hooks/use-analytics-bootstrap';
+import { useProgressStore, usePuzzleStore, useSettingsStore } from '@/store';
 import { palette } from '@/theme';
 
 SplashScreen.preventAutoHideAsync();
@@ -34,6 +36,7 @@ const navigationTheme = {
 
 export default function RootLayout() {
   useAdsBootstrap();
+  useAnalyticsBootstrap();
   const reducedMotion = useSettingsStore((state) => state.reducedMotion);
   const [fontsLoaded, fontError] = useFonts({
     Fredoka_600SemiBold,
@@ -45,9 +48,11 @@ export default function RootLayout() {
   useEffect(() => {
     const markSettings = () => useSettingsStore.getState().setHasHydrated(true);
     const markProgress = () => useProgressStore.getState().setHasHydrated(true);
+    const markPuzzle = () => usePuzzleStore.getState().setHasHydrated(true);
 
     const unsubSettings = useSettingsStore.persist.onFinishHydration(markSettings);
     const unsubProgress = useProgressStore.persist.onFinishHydration(markProgress);
+    const unsubPuzzle = usePuzzleStore.persist.onFinishHydration(markPuzzle);
 
     if (useSettingsStore.persist.hasHydrated()) {
       markSettings();
@@ -55,10 +60,14 @@ export default function RootLayout() {
     if (useProgressStore.persist.hasHydrated()) {
       markProgress();
     }
+    if (usePuzzleStore.persist.hasHydrated()) {
+      markPuzzle();
+    }
 
     return () => {
       unsubSettings();
       unsubProgress();
+      unsubPuzzle();
     };
   }, []);
 
@@ -74,27 +83,29 @@ export default function RootLayout() {
 
   return (
     <GestureHandlerRootView style={styles.root}>
-      <ThemeProvider value={navigationTheme}>
-        <StatusBar style="light" />
-        <Stack
-          screenOptions={{
-            headerShown: false,
-            animation: reducedMotion ? 'fade' : 'slide_from_right',
-            animationDuration: reducedMotion ? 200 : 280,
-            contentStyle: { backgroundColor: palette.midnight },
-          }}
-        >
-          <Stack.Screen name="index" />
-          <Stack.Screen name="levels" />
-          <Stack.Screen name="play/[levelId]" />
-          <Stack.Screen name="complete/[levelId]" />
-          <Stack.Screen name="failed/[levelId]" />
-          <Stack.Screen name="settings" />
-          <Stack.Screen name="how-to-play" />
-          <Stack.Screen name="daily" />
-          <Stack.Screen name="shop" />
-        </Stack>
-      </ThemeProvider>
+      <AppErrorBoundary>
+        <ThemeProvider value={navigationTheme}>
+          <StatusBar style="light" />
+          <Stack
+            screenOptions={{
+              headerShown: false,
+              animation: reducedMotion ? 'fade' : 'slide_from_right',
+              animationDuration: reducedMotion ? 200 : 280,
+              contentStyle: { backgroundColor: palette.midnight },
+            }}
+          >
+            <Stack.Screen name="index" />
+            <Stack.Screen name="levels" />
+            <Stack.Screen name="play/[levelId]" />
+            <Stack.Screen name="complete/[levelId]" />
+            <Stack.Screen name="failed/[levelId]" />
+            <Stack.Screen name="settings" />
+            <Stack.Screen name="how-to-play" />
+            <Stack.Screen name="daily" />
+            <Stack.Screen name="shop" />
+          </Stack>
+        </ThemeProvider>
+      </AppErrorBoundary>
     </GestureHandlerRootView>
   );
 }

@@ -1,10 +1,12 @@
 import { useRouter } from 'expo-router';
+import { useEffect } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { GameButton } from '@/components/ui/game-button';
 import { GameCard } from '@/components/ui/game-card';
 import { GameText } from '@/components/ui/game-text';
 import { Screen } from '@/components/ui/screen';
+import { trackTutorialCompleted, trackTutorialStarted } from '@/services/analytics';
 import { palette, spacing } from '@/theme';
 
 const RULES = [
@@ -40,6 +42,13 @@ const RULES = [
 
 export default function HowToPlayScreen() {
   const router = useRouter();
+
+  useEffect(() => {
+    void trackTutorialStarted();
+    return () => {
+      void trackTutorialCompleted();
+    };
+  }, []);
 
   return (
     <Screen>

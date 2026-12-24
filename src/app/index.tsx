@@ -15,6 +15,7 @@ import { FIRST_LEVEL_ID } from '@/game/data';
 import { loginRewardForStreak } from '@/game/daily';
 import { useStoresHydrated } from '@/game/hooks';
 import { playFeedback } from '@/services';
+import { isLowMemoryDevice } from '@/services/device-profile';
 import { useProgressStore } from '@/store';
 import { palette, spacing } from '@/theme';
 
@@ -37,6 +38,7 @@ export default function HomeScreen() {
     loginStatus?.allowed ? loginStatus.nextStreak : Math.max(1, loginStreak),
   );
   const compact = height < 720 || width < 370;
+  const lowMemory = isLowMemoryDevice();
   const markSize = Math.max(108, Math.min(width * 0.42, height * 0.22, 168));
   const orbSize = compact ? 54 : 68;
   const [walletOpen, setWalletOpen] = useState(false);
@@ -51,43 +53,45 @@ export default function HomeScreen() {
   return (
     <Screen>
       <View style={styles.screen}>
-        <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-          <AnimatedOrb
-            size={orbSize}
-            tone="cyan"
-            delay={0}
-            drift={14}
-            style={[styles.orb, styles.orbA]}
-          />
-          <AnimatedOrb
-            size={orbSize * 0.82}
-            tone="pink"
-            delay={280}
-            drift={18}
-            style={[styles.orb, styles.orbB]}
-          />
-          <AnimatedOrb
-            size={orbSize * 0.7}
-            tone="yellow"
-            delay={520}
-            drift={12}
-            style={[styles.orb, styles.orbC]}
-          />
-          <AnimatedOrb
-            size={orbSize * 0.9}
-            tone="violet"
-            delay={160}
-            drift={16}
-            style={[styles.orb, styles.orbD]}
-          />
-          <AnimatedOrb
-            size={orbSize * 0.64}
-            tone="orange"
-            delay={740}
-            drift={10}
-            style={[styles.orb, styles.orbE]}
-          />
-        </View>
+        {lowMemory ? null : (
+          <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+            <AnimatedOrb
+              size={orbSize}
+              tone="cyan"
+              delay={0}
+              drift={14}
+              style={[styles.orb, styles.orbA]}
+            />
+            <AnimatedOrb
+              size={orbSize * 0.82}
+              tone="pink"
+              delay={280}
+              drift={18}
+              style={[styles.orb, styles.orbB]}
+            />
+            <AnimatedOrb
+              size={orbSize * 0.7}
+              tone="yellow"
+              delay={520}
+              drift={12}
+              style={[styles.orb, styles.orbC]}
+            />
+            <AnimatedOrb
+              size={orbSize * 0.9}
+              tone="violet"
+              delay={160}
+              drift={16}
+              style={[styles.orb, styles.orbD]}
+            />
+            <AnimatedOrb
+              size={orbSize * 0.64}
+              tone="orange"
+              delay={740}
+              drift={10}
+              style={[styles.orb, styles.orbE]}
+            />
+          </View>
+        )}
 
         <View style={styles.hud}>
           <HudChip

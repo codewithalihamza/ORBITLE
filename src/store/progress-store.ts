@@ -1,13 +1,7 @@
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 
-import {
-  BOOSTERS,
-  consumeBooster,
-  grantBooster,
-  sanitizeInventory,
-  type BoosterId,
-} from '@/game/boosters';
+import { BOOSTERS, consumeBooster, grantBooster, type BoosterId } from '@/game/boosters';
 import { FIRST_LEVEL_ID } from '@/game/data';
 import {
   applyDailyClaim,
@@ -20,7 +14,7 @@ import {
   type DailyClaimCheck,
   type DailyRewardState,
 } from '@/game/daily';
-import { clampCoins, creditCoins, debitCoins } from '@/game/economy';
+import { creditCoins, debitCoins } from '@/game/economy';
 import {
   completeLevel,
   createInitialProgress,
@@ -29,13 +23,13 @@ import {
   type PlayerProgress,
 } from '@/game/progression';
 import {
-  DEFAULT_ORB_THEME_ID,
   getOrbTheme,
   isOrbThemeId,
   isThemeUnlocked,
   sanitizeUnlockedThemes,
   type OrbThemeId,
 } from '@/game/themes';
+import { restoreProgressSnapshot } from '@/game/save';
 import { STORAGE_KEYS, zustandStorage } from '@/services/storage';
 
 export type LastLevelResult = {
@@ -243,44 +237,10 @@ export const useProgressStore = create<ProgressState>()(
         lastPuzzleCompleteDate: state.lastPuzzleCompleteDate,
       }),
       merge: (persisted, current) => {
-        const saved = (persisted ?? {}) as Partial<ProgressState> & {
-          dailyClaimedDate?: string | null;
-          dailyAttemptedDate?: string | null;
-        };
-        const starsByLevel = saved.starsByLevel ?? current.starsByLevel;
-        const completedFromStars = Object.entries(starsByLevel)
-          .filter(([, stars]) => stars > 0)
-          .map(([levelId]) => levelId);
-        const unlockedThemeIds = sanitizeUnlockedThemes(saved.unlockedThemeIds);
-        const selectedThemeId =
-          saved.selectedThemeId &&
-          isOrbThemeId(saved.selectedThemeId) &&
-          isThemeUnlocked(unlockedThemeIds, saved.selectedThemeId)
-            ? saved.selectedThemeId
-            : DEFAULT_ORB_THEME_ID;
-
+        const restored = restoreProgressSnapshot(persisted ?? current);
         return {
           ...current,
-          ...saved,
-          coins: clampCoins(typeof saved.coins === 'number' ? saved.coins : current.coins),
-          scoresByLevel: saved.scoresByLevel ?? current.scoresByLevel,
-          completedLevelIds:
-            saved.completedLevelIds && saved.completedLevelIds.length > 0
-              ? saved.completedLevelIds
-              : completedFromStars,
-          boosters: sanitizeInventory(saved.boosters),
-          unlockedThemeIds,
-          selectedThemeId,
-          lastSeenAt: typeof saved.lastSeenAt === 'number' ? saved.lastSeenAt : current.lastSeenAt,
-          lastLoginClaimDate: saved.lastLoginClaimDate ?? current.lastLoginClaimDate,
-          loginStreak:
-            typeof saved.loginStreak === 'number' ? Math.max(0, Math.trunc(saved.loginStreak)) : 0,
-          lastPuzzleClaimDate:
-            saved.lastPuzzleClaimDate ?? saved.dailyClaimedDate ?? current.lastPuzzleClaimDate,
-          lastPuzzleCompleteDate:
-            saved.lastPuzzleCompleteDate ??
-            saved.dailyAttemptedDate ??
-            current.lastPuzzleCompleteDate,
+          ...restored,
           lastResult: current.lastResult,
         };
       },

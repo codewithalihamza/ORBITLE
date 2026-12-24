@@ -17,9 +17,7 @@ const snapshot: AdsRuntimeSnapshot = {
   interstitialStatus: 'idle',
 };
 
-export function subscribeAdsRuntime(
-  listener?: (snapshot: AdsRuntimeSnapshot) => void,
-): () => void {
+export function subscribeAdsRuntime(listener?: (snapshot: AdsRuntimeSnapshot) => void): () => void {
   listener?.(snapshot);
   return () => {};
 }

@@ -9,6 +9,7 @@ import { Screen } from '@/components/ui/screen';
 import { getLevelById } from '@/game/data';
 import { useRewardedOffer } from '@/game/hooks';
 import { REWARDED_BONUS_COINS, rewardedExtraMovesAmount } from '@/services';
+import { trackRewardedAdCompleted } from '@/services/analytics';
 import { objectiveSummary } from '@/game/progression';
 import { useProgressStore } from '@/store';
 import { palette, spacing } from '@/theme';
@@ -28,6 +29,7 @@ export default function LevelFailedScreen() {
   const movesOffer = useRewardedOffer('extra_moves');
   const coinsOffer = useRewardedOffer('bonus_coins');
   const [adMessage, setAdMessage] = useState<string | null>(null);
+  const adsOffered = movesOffer.available || coinsOffer.available;
 
   const offerHint = (ready: boolean, noFill: boolean, available: boolean): string => {
     if (!available) {
@@ -46,6 +48,7 @@ export default function LevelFailedScreen() {
     setAdMessage(null);
     const offer = await movesOffer.showOffer();
     if (offer.ok) {
+      void trackRewardedAdCompleted('extra_moves');
       setAdMessage(`+${rewardedExtraMovesAmount()} moves granted. Pick up your chain.`);
       router.replace(`/play/${level?.id ?? resolvedLevelId}`);
       return;
@@ -69,6 +72,7 @@ export default function LevelFailedScreen() {
     setAdMessage(null);
     const offer = await coinsOffer.showOffer();
     if (offer.ok) {
+      void trackRewardedAdCompleted('bonus_coins');
       setAdMessage(`+${REWARDED_BONUS_COINS} coins added to your wallet.`);
       return;
     }
@@ -122,7 +126,7 @@ export default function LevelFailedScreen() {
             Wallet {coins} coins
           </GameText>
         </GameCard>
-        {failedNow ? (
+        {failedNow && adsOffered ? (
           <>
             <GameButton
               label={

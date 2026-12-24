@@ -1,14 +1,9 @@
 import { getLevelById } from '@/game/data';
 import { createEngineLevelFromDefinition } from '@/game/data/puzzle-config';
-import { creditCoins } from '@/game/economy';
-import { reviveFailedAttempt } from '@/game/engine/session';
 import { useProgressStore, useSessionStore } from '@/store';
 
-import {
-  REWARDED_BONUS_COINS,
-  rewardedExtraMovesAmount,
-  showRewardedAd,
-} from './ads-service.native';
+import { showRewardedAd } from './ads-service.native';
+import { applyBonusCoinReward, decideRewardedCallback } from './reward-callbacks';
 import type { RewardedOfferKind, ShowRewardedResult } from './types';
 
 export async function requestRewardedOffer(kind: RewardedOfferKind): Promise<ShowRewardedResult> {
@@ -21,8 +16,13 @@ export async function requestRewardedOffer(kind: RewardedOfferKind): Promise<Sho
   }
 
   const result = await showRewardedAd(kind);
-  if (!result.ok) {
-    return result;
+  const decision = decideRewardedCallback({
+    kind,
+    attempt,
+    adResult: result,
+  });
+  if (!decision.grant) {
+    return { ok: false, reason: decision.reason };
   }
 
   const granted = useSessionStore.getState().markFailedRewardClaimed(kind);
@@ -32,23 +32,20 @@ export async function requestRewardedOffer(kind: RewardedOfferKind): Promise<Sho
 
   if (kind === 'extra_moves') {
     const levelDef = getLevelById(attempt.levelId);
-    if (!levelDef) {
+    if (!levelDef || !decision.revivedState) {
       return { ok: false, reason: 'error' };
     }
     const level = createEngineLevelFromDefinition(levelDef);
-    const revived = reviveFailedAttempt(attempt.gameState, rewardedExtraMovesAmount());
     useSessionStore.getState().setPendingContinue({
       levelId: attempt.levelId,
       level,
-      gameState: revived,
+      gameState: decision.revivedState,
     });
     return result;
   }
 
-  const wallet = creditCoins(useProgressStore.getState().coins, REWARDED_BONUS_COINS);
-  if (!wallet.ok) {
-    return { ok: false, reason: 'error' };
-  }
-  useProgressStore.setState({ coins: wallet.coins });
+  useProgressStore.setState({
+    coins: applyBonusCoinReward(useProgressStore.getState().coins, decision.coinsAwarded),
+  });
   return result;
 }

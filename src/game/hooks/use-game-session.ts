@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 
 import { getLevelById } from '@/game/data';
 import { createEngineLevelFromDefinition } from '@/game/data/puzzle-config';
+import { trackLevelStarted } from '@/services/analytics';
 import { useProgressStore, usePuzzleStore, useSessionStore } from '@/store';
 
 export function useGameSession(levelId: string | undefined, isDailyChallenge = false) {
@@ -10,37 +11,55 @@ export function useGameSession(levelId: string | undefined, isDailyChallenge = f
   const consumePendingContinue = useSessionStore((state) => state.consumePendingContinue);
   const startPuzzle = usePuzzleStore((state) => state.startPuzzle);
   const startPuzzleFromSnapshot = usePuzzleStore((state) => state.startPuzzleFromSnapshot);
-  const endPuzzle = usePuzzleStore((state) => state.endPuzzle);
   const markLevelOpened = useProgressStore((state) => state.markLevelOpened);
   const isLevelUnlocked = useProgressStore((state) => state.isLevelUnlocked);
+  const puzzleHydrated = usePuzzleStore((state) => state.hasHydrated);
+  const progressHydrated = useProgressStore((state) => state.hasHydrated);
   const level = levelId ? getLevelById(levelId) : undefined;
   const unlocked = levelId ? isLevelUnlocked(levelId) : false;
 
   useEffect(() => {
-    if (!level || !unlocked) {
+    if (!puzzleHydrated || !progressHydrated || !level || !unlocked) {
       return;
     }
 
     const pending = consumePendingContinue();
+    const restored = usePuzzleStore.getState();
+    let resumed = false;
+
     if (pending && pending.levelId === level.id) {
-      startPuzzleFromSnapshot(pending.level, pending.gameState);
+      startPuzzleFromSnapshot(pending.level, pending.gameState, isDailyChallenge);
+      resumed = true;
+    } else if (
+      restored.gameState &&
+      restored.level?.id === level.id &&
+      restored.gameState.status === 'playing' &&
+      restored.isDailyChallenge === isDailyChallenge
+    ) {
+      startPuzzleFromSnapshot(restored.level, restored.gameState, isDailyChallenge);
+      resumed = true;
     } else {
-      startPuzzle(createEngineLevelFromDefinition(level));
+      startPuzzle(createEngineLevelFromDefinition(level), isDailyChallenge);
     }
     startSession(level.id, isDailyChallenge);
     markLevelOpened(level.id);
+    void trackLevelStarted({
+      levelId: level.id,
+      isDailyChallenge,
+      resumed,
+    });
 
     return () => {
-      endPuzzle();
       endSession();
     };
   }, [
     consumePendingContinue,
-    endPuzzle,
     endSession,
     isDailyChallenge,
     level,
     markLevelOpened,
+    progressHydrated,
+    puzzleHydrated,
     startPuzzle,
     startPuzzleFromSnapshot,
     startSession,

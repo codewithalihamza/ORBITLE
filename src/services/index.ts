@@ -22,3 +22,14 @@ export {
   subscribeAdsRuntime,
 } from './ads';
 export { STORAGE_KEYS, clearPersistedGameData, zustandStorage } from './storage';
+export {
+  logAnalyticsEvent,
+  startAnalyticsSession,
+  trackLevelCompleted,
+  trackLevelFailed,
+  trackLevelStarted,
+  trackRewardedAdCompleted,
+  trackRewardedAdOffered,
+  trackTutorialCompleted,
+  trackTutorialStarted,
+} from './analytics';

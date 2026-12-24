@@ -8,6 +8,7 @@ import {
   requestRewardedOffer,
 } from '@/services';
 import type { RewardedOfferKind, ShowRewardedResult } from '@/services/ads/types';
+import { trackRewardedAdOffered } from '@/services/analytics';
 import { useSessionStore } from '@/store';
 
 type OfferState = 'idle' | 'loading' | 'showing';
@@ -33,8 +34,9 @@ export function useRewardedOffer(kind: RewardedOfferKind) {
   useEffect(() => {
     if (available) {
       void preloadRewardedAd();
+      void trackRewardedAdOffered(kind);
     }
-  }, [available]);
+  }, [available, kind]);
 
   const showOffer = useCallback(async (): Promise<ShowRewardedResult> => {
     if (!available) {

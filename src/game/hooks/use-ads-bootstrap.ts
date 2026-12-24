@@ -1,11 +1,7 @@
 import { useEffect } from 'react';
 
-import {
-  initializeAds,
-  markAppLaunchForAds,
-  preloadInterstitialAd,
-  preloadRewardedAd,
-} from '@/services';
+import { initializeAds, preloadInterstitialAd, preloadRewardedAd } from '@/services/ads';
+import { markAppLaunchForAds } from '@/services/ads/frequency';
 
 export function useAdsBootstrap(): void {
   useEffect(() => {
