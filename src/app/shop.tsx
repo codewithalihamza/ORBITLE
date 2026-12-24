@@ -9,6 +9,7 @@ import { HudChip } from '@/components/ui/hud-chip';
 import { Screen } from '@/components/ui/screen';
 import { BOOSTER_IDS, BOOSTERS } from '@/game/boosters';
 import { useStoresHydrated } from '@/game/hooks';
+import { goBackOrHome } from '@/game/navigation';
 import { ORB_THEME_IDS, ORB_THEMES } from '@/game/themes';
 import { playFeedback } from '@/services';
 import { useProgressStore } from '@/store';
@@ -32,7 +33,7 @@ export default function ShopScreen() {
           label="Back"
           variant="ghost"
           style={styles.back}
-          onPress={() => router.back()}
+          onPress={() => goBackOrHome(router)}
         />
         <View style={styles.headerRow}>
           <View style={styles.headerCopy}>

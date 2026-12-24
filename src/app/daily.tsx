@@ -10,6 +10,7 @@ import { GameText } from '@/components/ui/game-text';
 import { Screen } from '@/components/ui/screen';
 import { getLevelById } from '@/game/data';
 import { DAILY_REWARD_COINS, getDailyLevelId, getLocalDateKey } from '@/game/daily';
+import { goBackOrHome } from '@/game/navigation';
 import { useStoresHydrated } from '@/game/hooks';
 import { playFeedback } from '@/services';
 import { useProgressStore } from '@/store';
@@ -53,7 +54,7 @@ export default function DailyChallengeScreen() {
         variant="ghost"
         size="sm"
         style={styles.back}
-        onPress={() => router.back()}
+        onPress={() => goBackOrHome(router)}
       />
 
       <View style={styles.hero}>

@@ -6,6 +6,7 @@ import { GameButton } from '@/components/ui/game-button';
 import { GameCard } from '@/components/ui/game-card';
 import { GameText } from '@/components/ui/game-text';
 import { Screen } from '@/components/ui/screen';
+import { goBackOrHome } from '@/game/navigation';
 import { trackTutorialCompleted, trackTutorialStarted } from '@/services/analytics';
 import { palette, spacing } from '@/theme';
 
@@ -57,7 +58,7 @@ export default function HowToPlayScreen() {
           label="Back"
           variant="ghost"
           style={styles.back}
-          onPress={() => router.back()}
+          onPress={() => goBackOrHome(router)}
         />
         <GameText variant="title">How to play</GameText>
         <GameText variant="body" color={palette.textMuted}>

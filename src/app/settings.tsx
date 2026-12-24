@@ -5,6 +5,7 @@ import { GameButton } from '@/components/ui/game-button';
 import { GameText } from '@/components/ui/game-text';
 import { Screen } from '@/components/ui/screen';
 import { SettingsToggle } from '@/components/ui/settings-toggle';
+import { goBackOrHome } from '@/game/navigation';
 import { syncGameplayMusic } from '@/services';
 import { useProgressStore, usePuzzleStore, useSettingsStore } from '@/store';
 import { palette, spacing } from '@/theme';
@@ -43,7 +44,7 @@ export default function SettingsScreen() {
           label="Back"
           variant="ghost"
           style={styles.back}
-          onPress={() => router.back()}
+          onPress={() => goBackOrHome(router)}
         />
         <GameText variant="title">Settings</GameText>
         <GameText variant="body" color={palette.textMuted}>

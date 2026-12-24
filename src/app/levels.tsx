@@ -8,6 +8,7 @@ import { GameText } from '@/components/ui/game-text';
 import { HudChip } from '@/components/ui/hud-chip';
 import { Screen } from '@/components/ui/screen';
 import { CHAPTERS, LEVEL_COUNT, getLevelsByChapter } from '@/game/data';
+import { goBackOrHome } from '@/game/navigation';
 import { useStoresHydrated } from '@/game/hooks';
 import { useProgressStore } from '@/store';
 import { palette, spacing } from '@/theme';
@@ -29,7 +30,7 @@ export default function LevelsScreen() {
           label="Back"
           variant="ghost"
           style={styles.back}
-          onPress={() => router.back()}
+          onPress={() => goBackOrHome(router)}
         />
         <View style={styles.headerRow}>
           <View style={styles.headerCopy}>
