@@ -1,6 +1,6 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useRef } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { PuzzleBoardCanvas } from '@/components/game/puzzle-board';
 import { GameButton } from '@/components/ui/game-button';
@@ -8,20 +8,26 @@ import { GameCard } from '@/components/ui/game-card';
 import { GameText } from '@/components/ui/game-text';
 import { HudChip } from '@/components/ui/hud-chip';
 import { Screen } from '@/components/ui/screen';
-import { StarRow } from '@/components/ui/star-row';
 import { objectiveLabel } from '@/game/data/puzzle-config';
 import { useBoardSize, useGameSession } from '@/game/hooks';
+import { starsForClear } from '@/game/progression';
 import { useProgressStore, usePuzzleStore } from '@/store';
 import { palette, radii, spacing } from '@/theme';
 
-function starsFromMoves(movesRemaining: number, parMoves: number): number {
-  if (movesRemaining >= parMoves + 2) {
-    return 3;
+function invalidCopy(reason: string | null): string | null {
+  if (!reason) {
+    return null;
   }
-  if (movesRemaining >= parMoves) {
-    return 2;
+  if (reason === 'tooShort') {
+    return 'Connect at least three matching orbs.';
   }
-  return 1;
+  if (reason === 'lockedCell') {
+    return 'Locked orbs stay put until a nearby chain frees them.';
+  }
+  if (reason === 'obstacleCell') {
+    return 'Obstacle cells cannot join a chain.';
+  }
+  return 'That chain cannot be played. Try a different path.';
 }
 
 export default function PlayScreen() {
@@ -36,25 +42,41 @@ export default function PlayScreen() {
   const resetPuzzle = usePuzzleStore((state) => state.resetPuzzle);
   const lastInvalidReason = usePuzzleStore((state) => state.lastInvalidReason);
   const recordLevelResult = useProgressStore((state) => state.recordLevelResult);
+  const recordLevelFailure = useProgressStore((state) => state.recordLevelFailure);
   const recordedResult = useRef(false);
-
-  const objective = gameState?.objectives[0];
-  const objectiveProgress = objective?.progress ?? 0;
-  const objectiveTarget = objective?.target ?? 1;
-  const progressRatio = Math.min(1, objectiveTarget > 0 ? objectiveProgress / objectiveTarget : 0);
 
   useEffect(() => {
     recordedResult.current = false;
   }, [resolvedLevelId]);
 
   useEffect(() => {
-    if (!level || !gameState || gameState.status !== 'completed' || recordedResult.current) {
+    if (!level || !gameState || recordedResult.current) {
       return;
     }
-    const stars = starsFromMoves(gameState.movesRemaining, level.parMoves);
-    recordLevelResult(level.id, stars);
-    recordedResult.current = true;
-  }, [gameState, level, recordLevelResult]);
+
+    if (gameState.status === 'completed') {
+      const stars = starsForClear(gameState.movesRemaining, level.parMoves);
+      recordLevelResult({
+        levelId: level.id,
+        stars,
+        score: gameState.score,
+        movesRemaining: gameState.movesRemaining,
+      });
+      recordedResult.current = true;
+      router.replace(`/complete/${level.id}`);
+      return;
+    }
+
+    if (gameState.status === 'failed') {
+      recordLevelFailure({
+        levelId: level.id,
+        score: gameState.score,
+        movesRemaining: gameState.movesRemaining,
+      });
+      recordedResult.current = true;
+      router.replace(`/failed/${level.id}`);
+    }
+  }, [gameState, level, recordLevelFailure, recordLevelResult, router]);
 
   if (!level) {
     return (
@@ -66,7 +88,7 @@ export default function PlayScreen() {
           <GameText variant="body" color={palette.textMuted} align="center">
             That orbit is not on the map.
           </GameText>
-          <GameButton label="Back to map" onPress={() => router.replace('/levels')} />
+          <GameButton label="Back to levels" onPress={() => router.replace('/levels')} />
         </View>
       </Screen>
     );
@@ -80,20 +102,16 @@ export default function PlayScreen() {
             {level.name} is locked
           </GameText>
           <GameText variant="body" color={palette.textMuted} align="center">
-            Clear the previous gate to open this orbit.
+            Clear the previous orbit to open this level.
           </GameText>
-          <GameButton label="Back to map" onPress={() => router.replace('/levels')} />
+          <GameButton label="Back to levels" onPress={() => router.replace('/levels')} />
         </View>
       </Screen>
     );
   }
 
-  const status = gameState?.status ?? 'playing';
-  const showEndCard = status === 'completed' || status === 'failed';
-  const stars =
-    status === 'completed' && gameState
-      ? starsFromMoves(gameState.movesRemaining, level.parMoves)
-      : 0;
+  const objectives = gameState?.objectives ?? [];
+  const hint = invalidCopy(lastInvalidReason);
 
   return (
     <Screen>
@@ -110,48 +128,46 @@ export default function PlayScreen() {
       </View>
 
       <GameCard style={styles.objectiveCard}>
-        <View style={styles.objectiveCopy}>
-          <GameText variant="caption" color={palette.cyan}>
-            Objective
-          </GameText>
-          <GameText variant="body">
-            {objective ? objectiveLabel(objective) : 'Link energy orbs'}
-          </GameText>
-        </View>
-        <View style={styles.progressTrack}>
-          <View style={[styles.progressFill, { width: `${Math.round(progressRatio * 100)}%` }]} />
-        </View>
-        <GameText variant="caption" color={palette.textMuted}>
-          {objectiveProgress} / {objectiveTarget}
+        <GameText variant="caption" color={palette.cyan}>
+          {level.difficulty.toUpperCase()} · {level.colors.length} colors
         </GameText>
+        {objectives.map((objective) => {
+          const ratio = Math.min(
+            1,
+            objective.target > 0 ? objective.progress / objective.target : 0,
+          );
+          return (
+            <View key={objective.id} style={styles.objectiveBlock}>
+              <GameText variant="body">{objectiveLabel(objective)}</GameText>
+              <View style={styles.progressTrack}>
+                <View style={[styles.progressFill, { width: `${Math.round(ratio * 100)}%` }]} />
+              </View>
+              <GameText variant="caption" color={palette.textMuted}>
+                {objective.progress} / {objective.target}
+              </GameText>
+            </View>
+          );
+        })}
+        {level.tutorialHint ? (
+          <GameText variant="caption" color={palette.gold}>
+            {level.tutorialHint}
+          </GameText>
+        ) : null}
       </GameCard>
 
       <View style={styles.boardWrap}>
         <PuzzleBoardCanvas size={boardSize} />
       </View>
 
-      {lastInvalidReason ? (
+      {hint ? (
         <GameText variant="caption" color={palette.coral} align="center">
-          {lastInvalidReason === 'tooShort'
-            ? 'Connect at least three matching orbs.'
-            : 'That chain cannot be played. Try a different path.'}
+          {hint}
         </GameText>
       ) : null}
 
       <View style={styles.footerRow}>
-        <HudChip label="Moves left" value={String(gameState?.movesRemaining ?? level.moveBudget)} />
-        <View style={styles.boosters}>
-          <Pressable style={styles.booster} disabled>
-            <GameText variant="caption" color={palette.textMuted}>
-              Pulse
-            </GameText>
-          </Pressable>
-          <Pressable style={styles.booster} disabled>
-            <GameText variant="caption" color={palette.textMuted}>
-              Prism
-            </GameText>
-          </Pressable>
-        </View>
+        <HudChip label="Moves left" value={String(gameState?.movesRemaining ?? level.maxMoves)} />
+        <HudChip label="Reward" value={`${level.rewardCoins}`} />
       </View>
 
       {isPaused ? (
@@ -166,42 +182,7 @@ export default function PlayScreen() {
             <GameButton label="Resume" onPress={() => setPaused(false)} />
             <GameButton label="Restart level" variant="secondary" onPress={() => resetPuzzle()} />
             <GameButton
-              label="Back to map"
-              variant="ghost"
-              onPress={() => router.replace('/levels')}
-            />
-          </GameCard>
-        </View>
-      ) : null}
-
-      {showEndCard ? (
-        <View style={styles.overlay}>
-          <GameCard style={styles.modalCard}>
-            <GameText variant="subtitle" align="center">
-              {status === 'completed' ? 'Orbit cleared' : 'Energy faded'}
-            </GameText>
-            <GameText variant="body" color={palette.textMuted} align="center">
-              {status === 'completed'
-                ? `You scored ${gameState?.score ?? 0} with ${gameState?.movesRemaining ?? 0} moves to spare.`
-                : 'No more moves left. Retry and find a longer chain.'}
-            </GameText>
-            {status === 'completed' ? <StarRow stars={stars} /> : null}
-            {status === 'completed' ? (
-              <GameButton
-                label="Next level"
-                onPress={() => {
-                  const next = String(Number(level.id) + 1);
-                  router.replace(`/play/${next}`);
-                }}
-              />
-            ) : null}
-            <GameButton
-              label={status === 'completed' ? 'Replay' : 'Try again'}
-              variant="secondary"
-              onPress={() => resetPuzzle()}
-            />
-            <GameButton
-              label="Back to map"
+              label="Level select"
               variant="ghost"
               onPress={() => router.replace('/levels')}
             />
@@ -228,7 +209,7 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
     marginBottom: spacing.md,
   },
-  objectiveCopy: {
+  objectiveBlock: {
     gap: spacing.xs,
   },
   progressTrack: {
@@ -252,21 +233,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: spacing.md,
-  },
-  boosters: {
-    flexDirection: 'row',
-    gap: spacing.sm,
-  },
-  booster: {
-    minWidth: 72,
-    minHeight: 48,
-    borderRadius: radii.pill,
-    borderWidth: 1,
-    borderColor: palette.line,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: spacing.sm,
-    opacity: 0.5,
   },
   overlay: {
     ...StyleSheet.absoluteFill,

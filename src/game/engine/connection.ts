@@ -1,6 +1,6 @@
 import { MIN_CONNECTION_LENGTH } from './constants';
 import { areCellsAdjacent } from './adjacency';
-import { getCell, isInsideBoard, positionsEqual } from './board';
+import { getCell, isInsideBoard, isObstacleCell, isSelectableCell, positionsEqual } from './board';
 import type {
   Board,
   CellPosition,
@@ -75,6 +75,12 @@ export function validateConnection(
     seen.add(key);
 
     const cell = getCell(board, position);
+    if (isObstacleCell(cell)) {
+      return invalid('obstacleCell', length, color);
+    }
+    if (cell?.locked) {
+      return invalid('lockedCell', length, color);
+    }
     if (!cell?.orb) {
       return invalid('emptyCell', length, color);
     }
@@ -110,7 +116,7 @@ export function isValidConnection(
 
 export function startConnection(board: Board, position: CellPosition): Connection {
   const cell = getCell(board, position);
-  if (!cell?.orb) {
+  if (!isSelectableCell(cell) || !cell?.orb) {
     return createEmptyConnection();
   }
 
@@ -126,7 +132,7 @@ export function extendConnection(
   position: CellPosition,
 ): Connection {
   const cell = getCell(board, position);
-  if (!cell?.orb) {
+  if (!isSelectableCell(cell) || !cell?.orb) {
     return cloneConnection(connection);
   }
 

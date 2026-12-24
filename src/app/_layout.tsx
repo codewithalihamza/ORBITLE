@@ -83,6 +83,8 @@ export default function RootLayout() {
           <Stack.Screen name="index" />
           <Stack.Screen name="levels" />
           <Stack.Screen name="play/[levelId]" />
+          <Stack.Screen name="complete/[levelId]" />
+          <Stack.Screen name="failed/[levelId]" />
           <Stack.Screen name="settings" />
           <Stack.Screen name="how-to-play" />
           <Stack.Screen name="daily" />

@@ -10,6 +10,8 @@ export type OrbSprite = {
   color: OrbColor;
   row: number;
   col: number;
+  locked: boolean;
+  special?: 'energy';
 };
 
 export type TransitionSnapshot = Record<
@@ -27,7 +29,8 @@ function collectSprites(board: Board): OrbSprite[] {
 
   for (let row = 0; row < board.rows; row += 1) {
     for (let col = 0; col < board.cols; col += 1) {
-      const orb = board.cells[row]?.[col]?.orb;
+      const cell = board.cells[row]?.[col];
+      const orb = cell?.orb;
       if (!orb) {
         continue;
       }
@@ -36,6 +39,8 @@ function collectSprites(board: Board): OrbSprite[] {
         color: orb.color,
         row,
         col,
+        locked: Boolean(cell?.locked),
+        special: orb.special,
       });
     }
   }

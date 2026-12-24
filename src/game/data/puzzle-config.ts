@@ -1,53 +1,24 @@
 import { createDefaultLevel } from '@/game/engine/session';
-import { normalizeSeed } from '@/game/engine/rng';
-import type { Level, LevelDefinition, Objective, OrbColor } from '@/game/types';
-
-function scoreTargetForLevel(levelId: string): number {
-  const numericId = Number(levelId);
-  if (!Number.isFinite(numericId) || numericId < 1) {
-    return 360;
-  }
-  return 240 + numericId * 55;
-}
-
-function buildObjectives(definition: LevelDefinition): Objective[] {
-  const palette: OrbColor[] = ['cyan', 'violet', 'pink', 'orange', 'yellow'];
-  const accent = palette[(Number(definition.id) - 1) % palette.length] ?? 'cyan';
-
-  if (Number(definition.id) % 4 === 0) {
-    return [
-      {
-        id: 'collect-accent',
-        kind: 'collectColor',
-        target: 18 + definition.ringCount * 2,
-        progress: 0,
-        color: accent,
-      },
-    ];
-  }
-
-  return [
-    {
-      id: 'score-primary',
-      kind: 'score',
-      target: scoreTargetForLevel(definition.id),
-      progress: 0,
-    },
-  ];
-}
+import {
+  objectivesFromDefinition,
+  type Level,
+  type LevelDefinition,
+  type Objective,
+} from '@/game/types';
 
 export function createEngineLevelFromDefinition(definition: LevelDefinition): Level {
-  const numericId = Number(definition.id);
-  const seed = normalizeSeed(Number.isFinite(numericId) ? numericId * 982451653 : 1);
-
   return createDefaultLevel({
     id: definition.id,
     name: definition.name,
-    rows: 7,
-    cols: 7,
-    moveLimit: definition.moveBudget,
-    seed,
-    objectives: buildObjectives(definition),
+    rows: definition.rows,
+    cols: definition.cols,
+    colors: definition.colors,
+    moveLimit: definition.maxMoves,
+    seed: definition.seed,
+    objectives: objectivesFromDefinition(definition),
+    obstacles: definition.obstacles,
+    specialOrbs: definition.specialOrbs,
+    energyOrbChance: definition.energyOrbChance,
   });
 }
 

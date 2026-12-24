@@ -4,8 +4,19 @@ export type ObjectiveKind = 'score' | 'collectColor' | 'clearOrbs';
 
 export type LevelStatus = 'playing' | 'completed' | 'failed';
 
+export type SpecialOrbKind = 'energy';
+
+export type ObstacleKind = 'blocker' | 'locked';
+
 export type ConnectionInvalidReason =
-  'tooShort' | 'outOfBounds' | 'emptyCell' | 'colorMismatch' | 'notAdjacent' | 'repeatedCell';
+  | 'tooShort'
+  | 'outOfBounds'
+  | 'emptyCell'
+  | 'colorMismatch'
+  | 'notAdjacent'
+  | 'repeatedCell'
+  | 'lockedCell'
+  | 'obstacleCell';
 
 export interface CellPosition {
   row: number;
@@ -15,12 +26,16 @@ export interface CellPosition {
 export interface Orb {
   id: string;
   color: OrbColor;
+  special?: SpecialOrbKind;
 }
 
 export interface Cell {
   row: number;
   col: number;
   orb: Orb | null;
+  obstacle: boolean;
+  locked: boolean;
+  lockHits: number;
 }
 
 export interface Board {
@@ -50,6 +65,19 @@ export interface Objective {
   color?: OrbColor;
 }
 
+export interface LevelObstacle {
+  row: number;
+  col: number;
+  kind: ObstacleKind;
+  hits?: number;
+}
+
+export interface SpecialOrbSpawn {
+  row: number;
+  col: number;
+  kind: SpecialOrbKind;
+}
+
 export interface Level {
   id: string;
   name: string;
@@ -59,6 +87,9 @@ export interface Level {
   moveLimit: number;
   objectives: Objective[];
   seed: number;
+  obstacles: LevelObstacle[];
+  specialOrbs: SpecialOrbSpawn[];
+  energyOrbChance: number;
 }
 
 export interface GameState {
@@ -72,6 +103,7 @@ export interface GameState {
   selectedConnection: Connection;
   status: LevelStatus;
   rngState: number;
+  energyOrbChance: number;
 }
 
 export interface MoveResult {

@@ -23,7 +23,7 @@ export function LevelCard({ level, unlocked, stars, onPress }: LevelCardProps) {
           </GameText>
           <GameText variant="subtitle">{level.name}</GameText>
           <GameText variant="caption" color={palette.textMuted}>
-            {unlocked ? `${level.ringCount} rings · ${level.moveBudget} moves` : 'Locked'}
+            {unlocked ? `${level.rows}×${level.cols} · ${level.maxMoves} moves` : 'Locked'}
           </GameText>
         </View>
         <StarRow stars={stars} />

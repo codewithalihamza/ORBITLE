@@ -6,6 +6,7 @@ import { runOnJS, useDerivedValue, useSharedValue } from 'react-native-reanimate
 
 import { PuzzleOrb } from './puzzle-orb';
 import { cellIsSelected, useOrbTransition } from './use-orb-transition';
+import { isSelectableCell } from '@/game/engine/board';
 import { createGridLayout, pointToCell } from '@/game/engine/grid-layout';
 import { engineOrbToTone } from '@/game/visual/orb-tone';
 import { usePuzzleStore, useSettingsStore } from '@/store';
@@ -26,7 +27,10 @@ function PuzzleBoardCanvasComponent({ size }: PuzzleBoardCanvasProps) {
   const isPaused = usePuzzleStore((state) => state.isPaused);
   const isResolvingMove = usePuzzleStore((state) => state.isResolvingMove);
 
-  const layout = useMemo(() => createGridLayout(size), [size]);
+  const layout = useMemo(
+    () => createGridLayout(size, gameState?.board.rows, gameState?.board.cols),
+    [gameState?.board.cols, gameState?.board.rows, size],
+  );
   const board = gameState?.board;
   const selectedCells = useMemo(
     () => gameState?.selectedConnection.cells ?? [],
@@ -104,7 +108,7 @@ function PuzzleBoardCanvasComponent({ size }: PuzzleBoardCanvasProps) {
       }
       clearSelection();
       const cell = pointToCell(layout, x, y);
-      if (cell && board.cells[cell.row]?.[cell.col]?.orb) {
+      if (cell && isSelectableCell(board.cells[cell.row]?.[cell.col])) {
         tryExtendSelection(cell);
       }
     },
@@ -125,7 +129,7 @@ function PuzzleBoardCanvasComponent({ size }: PuzzleBoardCanvasProps) {
         return;
       }
       const cell = pointToCell(layout, x, y);
-      if (cell && board.cells[cell.row]?.[cell.col]?.orb) {
+      if (cell && isSelectableCell(board.cells[cell.row]?.[cell.col])) {
         tryExtendSelection(cell);
       }
     },
@@ -178,10 +182,11 @@ function PuzzleBoardCanvasComponent({ size }: PuzzleBoardCanvasProps) {
   }
 
   const cellTiles = [];
-  for (let row = 0; row < layout.rows; row += 1) {
-    for (let col = 0; col < layout.cols; col += 1) {
+  for (let row = 0; row < board.rows; row += 1) {
+    for (let col = 0; col < board.cols; col += 1) {
       const x = layout.originX + col * layout.cellSize;
       const y = layout.originY + row * layout.cellSize;
+      const cell = board.cells[row]?.[col];
       cellTiles.push(
         <RoundedRect
           key={`cell-${row}-${col}`}
@@ -190,7 +195,13 @@ function PuzzleBoardCanvasComponent({ size }: PuzzleBoardCanvasProps) {
           width={layout.cellSize - 4}
           height={layout.cellSize - 4}
           r={layout.cellSize * 0.22}
-          color="rgba(255,255,255,0.03)"
+          color={
+            cell?.obstacle
+              ? 'rgba(8, 6, 24, 0.92)'
+              : cell?.locked
+                ? 'rgba(255,255,255,0.08)'
+                : 'rgba(255,255,255,0.03)'
+          }
         />,
       );
     }
@@ -237,6 +248,8 @@ function PuzzleBoardCanvasComponent({ size }: PuzzleBoardCanvasProps) {
                   toSnapshot={transition.toSnapshot}
                   selected={selected}
                   reducedMotion={reducedMotion}
+                  locked={sprite.locked}
+                  special={sprite.special}
                 />
               );
             })}
@@ -253,7 +266,14 @@ function createEmptyFallbackBoard() {
     cols: 7,
     nextOrbId: 1,
     cells: Array.from({ length: 7 }, (_, row) =>
-      Array.from({ length: 7 }, (_, col) => ({ row, col, orb: null })),
+      Array.from({ length: 7 }, (_, col) => ({
+        row,
+        col,
+        orb: null,
+        obstacle: false,
+        locked: false,
+        lockHits: 0,
+      })),
     ),
   };
 }

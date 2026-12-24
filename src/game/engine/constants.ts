@@ -10,7 +10,10 @@ export const DEFAULT_BOARD_ROWS = 7;
 export const DEFAULT_BOARD_COLS = 7;
 export const MIN_CONNECTION_LENGTH = 3;
 export const SCORE_FACTOR = 10;
+export const ENERGY_ORB_SCORE = 50;
+export const ENERGY_ORB_COLLECT_VALUE = 2;
 export const MAX_BOARD_GENERATION_ATTEMPTS = 48;
+export const DEFAULT_LOCK_HITS = 1;
 
 export const DEFAULT_ORB_COLORS: readonly OrbColor[] = [
   'cyan',

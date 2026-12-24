@@ -9,20 +9,24 @@ import { palette, spacing } from '@/theme';
 
 const RULES = [
   {
-    title: 'Read the rings',
-    body: 'Each puzzle is a small system. Colored orbs sit on rings around a bright core.',
+    title: 'Link matching orbs',
+    body: 'Drag through three or more neighboring orbs of the same color. Diagonals count.',
   },
   {
-    title: 'Rotate with a swipe',
-    body: 'Drag along a ring to spin it. Each completed swipe spends one move.',
+    title: 'Finish the objective',
+    body: 'Each level asks for a score, a color collection, or several colors at once.',
   },
   {
-    title: 'Match the gates',
-    body: 'Line matching colors up with the outer gates. Clear every gate before you run out of moves.',
+    title: 'Watch the move limit',
+    body: 'Every successful chain spends one move. Clear the objective before the budget hits zero.',
   },
   {
-    title: 'Chase the stars',
-    body: 'Finish under par for more stars. Stars stay saved on this device.',
+    title: 'Learn the special cells',
+    body: 'Locked orbs open after a nearby clear. Obstacle cells never hold orbs. Energy orbs add bonus score.',
+  },
+  {
+    title: 'Chase stars and coins',
+    body: 'Spare moves raise your star rating. The first clear of a level awards its coin reward.',
   },
 ];
 
@@ -40,7 +44,7 @@ export default function HowToPlayScreen() {
         />
         <GameText variant="title">How to play</GameText>
         <GameText variant="body" color={palette.textMuted}>
-          ORBITLE is a one-thumb puzzle about timing, color, and orbit.
+          ORBITLE is a one-thumb puzzle about chains, color, and careful moves.
         </GameText>
       </View>
 
@@ -48,7 +52,7 @@ export default function HowToPlayScreen() {
         {RULES.map((rule, index) => (
           <GameCard key={rule.title}>
             <GameText variant="caption" color={palette.cyan}>
-              0{index + 1}
+              {String(index + 1).padStart(2, '0')}
             </GameText>
             <GameText variant="subtitle">{rule.title}</GameText>
             <GameText variant="body" color={palette.textMuted}>

@@ -1,5 +1,5 @@
 import { DEFAULT_ORB_COLORS } from './constants';
-import { cloneBoard, generateBoard, getCell } from './board';
+import { cloneBoard, generateBoard, getCell, unlockAdjacentLocks } from './board';
 import {
   cloneConnection,
   createEmptyConnection,
@@ -16,16 +16,26 @@ import {
 } from './objectives';
 import { applyGravity, refillBoard, removeConnectedOrbs } from './resolve';
 import { createSeededRng, normalizeSeed } from './rng';
-import { calculateScore } from './score';
+import { calculateScore, countEnergyOrbs } from './score';
 import type {
   CellPosition,
   Connection,
   GameState,
   Level,
+  LevelObstacle,
   MoveResult,
   Objective,
   Orb,
+  SpecialOrbSpawn,
 } from '../types/engine';
+
+function cloneObstacles(obstacles: readonly LevelObstacle[] = []): LevelObstacle[] {
+  return obstacles.map((obstacle) => ({ ...obstacle }));
+}
+
+function cloneSpecialOrbs(specialOrbs: readonly SpecialOrbSpawn[] = []): SpecialOrbSpawn[] {
+  return specialOrbs.map((spawn) => ({ ...spawn }));
+}
 
 export function createDefaultLevel(overrides: Partial<Level> = {}): Level {
   const objectives: Objective[] = overrides.objectives ?? [
@@ -46,6 +56,9 @@ export function createDefaultLevel(overrides: Partial<Level> = {}): Level {
     moveLimit: overrides.moveLimit ?? 20,
     objectives: cloneObjectives(objectives),
     seed: normalizeSeed(overrides.seed ?? 1),
+    obstacles: cloneObstacles(overrides.obstacles),
+    specialOrbs: cloneSpecialOrbs(overrides.specialOrbs),
+    energyOrbChance: overrides.energyOrbChance ?? 0,
   };
 }
 
@@ -58,6 +71,9 @@ export function createGameState(level: Level): GameState {
     rng: rng.next,
     seed: rng.getState(),
     requirePlayable: true,
+    obstacles: level.obstacles,
+    specialOrbs: level.specialOrbs,
+    energyOrbChance: level.energyOrbChance,
   });
 
   return {
@@ -74,6 +90,7 @@ export function createGameState(level: Level): GameState {
     selectedConnection: createEmptyConnection(),
     status: 'playing',
     rngState: rng.getState(),
+    energyOrbChance: level.energyOrbChance,
   };
 }
 
@@ -130,7 +147,7 @@ function collectOrbs(state: GameState, connection: Connection): Orb[] {
   for (const position of connection.cells) {
     const orb = getCell(state.board, position)?.orb;
     if (orb) {
-      orbs.push({ ...orb });
+      orbs.push(orb.special ? { ...orb } : { id: orb.id, color: orb.color });
     }
   }
 
@@ -169,16 +186,18 @@ export function applyMove(
     color: validation.color,
   };
   const removedOrbs = collectOrbs(state, resolvedConnection);
-  const scoreGained = calculateScore(resolvedConnection);
+  const scoreGained = calculateScore(resolvedConnection, countEnergyOrbs(removedOrbs));
   const rng = createSeededRng(state.rngState);
 
   const cleared = removeConnectedOrbs(state.board, resolvedConnection);
-  const settled = applyGravity(cleared);
+  const unlocked = unlockAdjacentLocks(cleared, resolvedConnection.cells);
+  const settled = applyGravity(unlocked);
   const refilled = refillBoard(settled, {
     colors: state.colors,
     rng: rng.next,
     seed: rng.getState(),
     requirePlayable: true,
+    energyOrbChance: state.energyOrbChance,
   });
 
   const nextScore = state.score + scoreGained;

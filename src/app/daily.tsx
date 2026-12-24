@@ -66,7 +66,7 @@ export default function DailyChallengeScreen() {
         <GameText variant="subtitle">{level?.name ?? 'Unknown orbit'}</GameText>
         <GameText variant="body" color={palette.textMuted}>
           {level
-            ? `${level.ringCount} rings · ${level.moveBudget} moves · par ${level.parMoves}`
+            ? `${level.rows}×${level.cols} · ${level.maxMoves} moves · ${level.rewardCoins} coins`
             : 'The daily orbit is still forming.'}
         </GameText>
         <View style={styles.reward}>

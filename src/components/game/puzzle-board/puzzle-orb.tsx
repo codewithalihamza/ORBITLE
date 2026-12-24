@@ -19,6 +19,8 @@ type PuzzleOrbProps = {
   toSnapshot: SharedValue<TransitionSnapshot>;
   selected: boolean;
   reducedMotion: boolean;
+  locked?: boolean;
+  special?: 'energy';
 };
 
 function phaseForId(id: string): number {
@@ -41,6 +43,8 @@ export const PuzzleOrb = memo(function PuzzleOrb({
   toSnapshot,
   selected,
   reducedMotion,
+  locked = false,
+  special,
 }: PuzzleOrbProps) {
   const tone = orbTones[engineOrbToTone[color]];
 
@@ -113,6 +117,26 @@ export const PuzzleOrb = memo(function PuzzleOrb({
         />
       </Circle>
       <Circle cx={gleamX} cy={gleamY} r={gleamRadius} color="rgba(255,255,255,0.7)" />
+      {special === 'energy' ? (
+        <Circle
+          cx={cx}
+          cy={cy}
+          r={haloRadius}
+          color="rgba(255, 209, 102, 0.95)"
+          style="stroke"
+          strokeWidth={3}
+        />
+      ) : null}
+      {locked ? (
+        <Circle
+          cx={cx}
+          cy={cy}
+          r={haloRadius}
+          color="rgba(248, 245, 255, 0.7)"
+          style="stroke"
+          strokeWidth={2}
+        />
+      ) : null}
       {selected ? (
         <Circle cx={cx} cy={cy} r={haloRadius} color={tone.mid} style="stroke" strokeWidth={3} />
       ) : null}

@@ -1,13 +1,24 @@
 import {
   DEFAULT_BOARD_COLS,
   DEFAULT_BOARD_ROWS,
+  DEFAULT_LOCK_HITS,
   DEFAULT_ORB_COLORS,
   MAX_BOARD_GENERATION_ATTEMPTS,
   MIN_CONNECTION_LENGTH,
 } from './constants';
 import { getAdjacentCells } from './adjacency';
 import { createRngFromSource, pickIndex } from './rng';
-import type { Board, Cell, CellPosition, Orb, OrbColor, RandomSource } from '../types/engine';
+import type {
+  Board,
+  Cell,
+  CellPosition,
+  LevelObstacle,
+  Orb,
+  OrbColor,
+  RandomSource,
+  SpecialOrbKind,
+  SpecialOrbSpawn,
+} from '../types/engine';
 
 export interface GenerateBoardOptions {
   rows?: number;
@@ -16,6 +27,9 @@ export interface GenerateBoardOptions {
   seed?: number;
   rng?: () => number;
   requirePlayable?: boolean;
+  obstacles?: readonly LevelObstacle[];
+  specialOrbs?: readonly SpecialOrbSpawn[];
+  energyOrbChance?: number;
 }
 
 export function positionsEqual(left: CellPosition, right: CellPosition): boolean {
@@ -41,18 +55,40 @@ export function getCell(board: Board, position: CellPosition): Cell | null {
   return board.cells[position.row]?.[position.col] ?? null;
 }
 
+export function cloneOrb(orb: Orb): Orb {
+  return orb.special
+    ? { id: orb.id, color: orb.color, special: orb.special }
+    : { id: orb.id, color: orb.color };
+}
+
+export function cloneCell(cell: Cell): Cell {
+  return {
+    row: cell.row,
+    col: cell.col,
+    orb: cell.orb ? cloneOrb(cell.orb) : null,
+    obstacle: cell.obstacle,
+    locked: cell.locked,
+    lockHits: cell.lockHits,
+  };
+}
+
 export function cloneBoard(board: Board): Board {
   return {
     rows: board.rows,
     cols: board.cols,
     nextOrbId: board.nextOrbId,
-    cells: board.cells.map((row) =>
-      row.map((cell) => ({
-        row: cell.row,
-        col: cell.col,
-        orb: cell.orb ? { id: cell.orb.id, color: cell.orb.color } : null,
-      })),
-    ),
+    cells: board.cells.map((row) => row.map((cell) => cloneCell(cell))),
+  };
+}
+
+export function createEmptyCell(row: number, col: number): Cell {
+  return {
+    row,
+    col,
+    orb: null,
+    obstacle: false,
+    locked: false,
+    lockHits: 0,
   };
 }
 
@@ -65,22 +101,33 @@ export function createEmptyBoard(rows: number, cols: number, nextOrbId = 1): Boa
     cols: safeCols,
     nextOrbId,
     cells: Array.from({ length: safeRows }, (_, row) =>
-      Array.from({ length: safeCols }, (_, col) => ({
-        row,
-        col,
-        orb: null,
-      })),
+      Array.from({ length: safeCols }, (_, col) => createEmptyCell(row, col)),
     ),
   };
 }
 
-export function createOrb(board: Board, color: OrbColor): Orb {
-  const orb = {
-    id: `orb-${board.nextOrbId}`,
-    color,
-  };
+export function createOrb(board: Board, color: OrbColor, special?: SpecialOrbKind): Orb {
+  const orb: Orb = special
+    ? { id: `orb-${board.nextOrbId}`, color, special }
+    : { id: `orb-${board.nextOrbId}`, color };
   board.nextOrbId += 1;
   return orb;
+}
+
+export function isObstacleCell(cell: Cell | null | undefined): boolean {
+  return Boolean(cell?.obstacle);
+}
+
+export function isLockedCell(cell: Cell | null | undefined): boolean {
+  return Boolean(cell?.locked);
+}
+
+export function isSelectableCell(cell: Cell | null | undefined): boolean {
+  return Boolean(cell && !cell.obstacle && !cell.locked && cell.orb);
+}
+
+export function cellHoldsOrb(cell: Cell | null | undefined): boolean {
+  return Boolean(cell && !cell.obstacle);
 }
 
 export function createBoardFromGrid(
@@ -116,25 +163,31 @@ export function createBoardFromGrid(
 }
 
 export function isBoardFilled(board: Board): boolean {
-  return board.cells.every((row) => row.every((cell) => cell.orb !== null));
+  return board.cells.every((row) => row.every((cell) => cell.obstacle || cell.orb !== null));
 }
 
 export function hasEmptyCells(board: Board): boolean {
-  return board.cells.some((row) => row.some((cell) => cell.orb === null));
+  return board.cells.some((row) => row.some((cell) => !cell.obstacle && cell.orb === null));
+}
+
+function selectableColor(cell: Cell | null): OrbColor | null {
+  if (!isSelectableCell(cell) || !cell?.orb) {
+    return null;
+  }
+  return cell.orb.color;
 }
 
 export function hasValidMove(board: Board): boolean {
   for (let row = 0; row < board.rows; row += 1) {
     for (let col = 0; col < board.cols; col += 1) {
       const start = { row, col };
-      const startCell = getCell(board, start);
-      const color = startCell?.orb?.color;
+      const color = selectableColor(getCell(board, start));
       if (!color) {
         continue;
       }
 
       for (const second of getAdjacentCells(board, start)) {
-        if (getCell(board, second)?.orb?.color !== color) {
+        if (selectableColor(getCell(board, second)) !== color) {
           continue;
         }
 
@@ -142,7 +195,7 @@ export function hasValidMove(board: Board): boolean {
           if (positionsEqual(third, start)) {
             continue;
           }
-          if (getCell(board, third)?.orb?.color === color) {
+          if (selectableColor(getCell(board, third)) === color) {
             return true;
           }
         }
@@ -171,6 +224,9 @@ export function findGeometricPath(
       if (path.some((position) => positionsEqual(position, next))) {
         continue;
       }
+      if (isObstacleCell(getCell(board, next))) {
+        continue;
+      }
 
       const found = visit([...path, next]);
       if (found) {
@@ -183,6 +239,9 @@ export function findGeometricPath(
 
   for (let row = 0; row < board.rows; row += 1) {
     for (let col = 0; col < board.cols; col += 1) {
+      if (isObstacleCell(getCell(board, { row, col }))) {
+        continue;
+      }
       const found = visit([{ row, col }]);
       if (found) {
         return found;
@@ -209,20 +268,70 @@ function resolveColors(colors?: readonly OrbColor[]): OrbColor[] {
   return palette;
 }
 
-function fillBoard(board: Board, colors: readonly OrbColor[], rng: RandomSource): void {
+function applyObstacles(board: Board, obstacles: readonly LevelObstacle[] = []): void {
+  for (const obstacle of obstacles) {
+    const cell = getCell(board, obstacle);
+    if (!cell) {
+      continue;
+    }
+
+    if (obstacle.kind === 'blocker') {
+      cell.obstacle = true;
+      cell.orb = null;
+      cell.locked = false;
+      cell.lockHits = 0;
+      continue;
+    }
+
+    cell.obstacle = false;
+    cell.locked = true;
+    cell.lockHits = Math.max(1, Math.trunc(obstacle.hits ?? DEFAULT_LOCK_HITS));
+  }
+}
+
+function maybeEnergySpecial(
+  rng: RandomSource,
+  energyOrbChance: number,
+): SpecialOrbKind | undefined {
+  if (energyOrbChance > 0 && rng.next() < energyOrbChance) {
+    return 'energy';
+  }
+  return undefined;
+}
+
+function fillBoard(
+  board: Board,
+  colors: readonly OrbColor[],
+  rng: RandomSource,
+  energyOrbChance: number,
+): void {
   for (let row = 0; row < board.rows; row += 1) {
     for (let col = 0; col < board.cols; col += 1) {
       const cell = board.cells[row]?.[col];
       if (!cell) {
         throw new Error('Board is missing a cell during generation.');
       }
+      if (cell.obstacle) {
+        cell.orb = null;
+        continue;
+      }
 
       const color = colors[pickIndex(rng, colors.length)];
       if (!color) {
         throw new Error('Unable to choose an orb color.');
       }
-      cell.orb = createOrb(board, color);
+      cell.orb = createOrb(board, color, maybeEnergySpecial(rng, energyOrbChance));
     }
+  }
+}
+
+export function applySpecialOrbs(board: Board, specialOrbs: readonly SpecialOrbSpawn[] = []): void {
+  for (const spawn of specialOrbs) {
+    const cell = getCell(board, spawn);
+    if (!cell?.orb || cell.obstacle) {
+      continue;
+    }
+    cell.orb = { ...cell.orb, special: spawn.kind };
   }
 }
 
@@ -239,17 +348,33 @@ export function forcePlayableBoard(board: Board, color: OrbColor): Board {
 
   for (const position of path) {
     const cell = getCell(next, position);
-    if (!cell) {
+    if (!cell || cell.obstacle) {
       throw new Error('Unable to repair an unplayable board.');
     }
+    cell.locked = false;
+    cell.lockHits = 0;
     if (cell.orb) {
-      cell.orb = { ...cell.orb, color };
+      cell.orb = { ...cloneOrb(cell.orb), color };
     } else {
       cell.orb = createOrb(next, color);
     }
   }
 
   return next;
+}
+
+function buildGeneratedBoard(
+  rows: number,
+  cols: number,
+  colors: readonly OrbColor[],
+  rng: RandomSource,
+  options: GenerateBoardOptions,
+): Board {
+  const board = createEmptyBoard(rows, cols);
+  applyObstacles(board, options.obstacles);
+  fillBoard(board, colors, rng, options.energyOrbChance ?? 0);
+  applySpecialOrbs(board, options.specialOrbs);
+  return board;
 }
 
 export function generateBoard(options: GenerateBoardOptions = {}): Board {
@@ -262,16 +387,14 @@ export function generateBoard(options: GenerateBoardOptions = {}): Board {
   assertPlayableDimensions(rows, cols);
 
   for (let attempt = 0; attempt < MAX_BOARD_GENERATION_ATTEMPTS; attempt += 1) {
-    const board = createEmptyBoard(rows, cols);
-    fillBoard(board, colors, rng);
+    const board = buildGeneratedBoard(rows, cols, colors, rng, options);
 
     if (!requirePlayable || hasValidMove(board)) {
       return board;
     }
   }
 
-  const fallback = createEmptyBoard(rows, cols);
-  fillBoard(fallback, colors, rng);
+  const fallback = buildGeneratedBoard(rows, cols, colors, rng, options);
   const repairColor = colors[0];
   if (!repairColor) {
     throw new Error('At least one orb color is required.');
@@ -287,7 +410,7 @@ export function shuffleBoardColors(board: Board, rng: RandomSource): Board {
   for (let row = 0; row < next.rows; row += 1) {
     for (let col = 0; col < next.cols; col += 1) {
       const cell = next.cells[row]?.[col];
-      if (cell?.orb) {
+      if (cell?.orb && !cell.obstacle && !cell.locked) {
         occupied.push({ position: { row, col }, orb: cell.orb });
       }
     }
@@ -307,7 +430,7 @@ export function shuffleBoardColors(board: Board, rng: RandomSource): Board {
   for (const entry of occupied) {
     const cell = getCell(next, entry.position);
     if (cell) {
-      cell.orb = { ...entry.orb };
+      cell.orb = cloneOrb(entry.orb);
     }
   }
 
@@ -340,4 +463,32 @@ export function ensurePlayableBoard(
   }
 
   return forcePlayableBoard(board, repairColor);
+}
+
+export function unlockAdjacentLocks(board: Board, cleared: readonly CellPosition[]): Board {
+  const next = cloneBoard(board);
+  const touched = new Set<string>();
+
+  for (const position of cleared) {
+    for (const neighbor of getAdjacentCells(next, position)) {
+      const key = `${neighbor.row}:${neighbor.col}`;
+      if (touched.has(key)) {
+        continue;
+      }
+      touched.add(key);
+
+      const cell = getCell(next, neighbor);
+      if (!cell?.locked) {
+        continue;
+      }
+
+      cell.lockHits = Math.max(0, cell.lockHits - 1);
+      if (cell.lockHits <= 0) {
+        cell.locked = false;
+        cell.lockHits = 0;
+      }
+    }
+  }
+
+  return next;
 }

@@ -5,6 +5,8 @@ export {
   DEFAULT_BOARD_COLS,
   DEFAULT_BOARD_ROWS,
   DEFAULT_ORB_COLORS,
+  ENERGY_ORB_COLLECT_VALUE,
+  ENERGY_ORB_SCORE,
   MAX_STARS,
   MIN_CONNECTION_LENGTH,
   ORB_RADIUS,
@@ -24,6 +26,8 @@ export {
   getCell,
   hasValidMove,
   isBoardFilled,
+  isSelectableCell,
+  unlockAdjacentLocks,
 } from './board';
 export {
   createEmptyConnection,
@@ -32,7 +36,7 @@ export {
   startConnection,
   validateConnection,
 } from './connection';
-export { calculateScore } from './score';
+export { calculateScore, countEnergyOrbs } from './score';
 export { applyGravity, refillBoard, removeConnectedOrbs } from './resolve';
 export { checkGameOver, checkLevelCompletion } from './objectives';
 export {

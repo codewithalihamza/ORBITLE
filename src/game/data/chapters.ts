@@ -5,19 +5,25 @@ export const CHAPTERS: ChapterDefinition[] = [
   {
     id: 'spark',
     name: 'Spark Belt',
-    subtitle: 'Learn the pull of a single orbit.',
+    subtitle: 'Tutorial orbits that teach linking, color, and the first special cells.',
     accent: palette.cyan,
   },
   {
     id: 'drift',
     name: 'Drift Rings',
-    subtitle: 'Crossed paths and tighter timing.',
+    subtitle: 'Normal puzzles with tighter moves and mixed collection goals.',
     accent: palette.magenta,
   },
   {
     id: 'corona',
     name: 'Corona Gate',
-    subtitle: 'Dense systems around a bright core.',
+    subtitle: 'Intermediate boards with locks, blockers, and energy orbs together.',
     accent: palette.gold,
+  },
+  {
+    id: 'nova',
+    name: 'Nova Crown',
+    subtitle: 'Advanced systems that demand long chains and careful planning.',
+    accent: palette.violet,
   },
 ];

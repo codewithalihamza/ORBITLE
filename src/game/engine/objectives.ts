@@ -1,4 +1,5 @@
 import { hasValidMove, isBoardFilled } from './board';
+import { ENERGY_ORB_COLLECT_VALUE } from './constants';
 import type { Board, Objective, Orb, OrbColor } from '../types/engine';
 
 export function cloneObjectives(objectives: readonly Objective[]): Objective[] {
@@ -31,13 +32,19 @@ export function applyObjectiveProgress(
     }
 
     if (objective.kind === 'clearOrbs') {
+      const cleared = update.removedOrbs.reduce(
+        (sum, orb) => sum + (orb.special === 'energy' ? ENERGY_ORB_COLLECT_VALUE : 1),
+        0,
+      );
       return {
         ...objective,
-        progress: objective.progress + update.removedOrbs.length,
+        progress: objective.progress + cleared,
       };
     }
 
-    const collected = update.removedOrbs.filter((orb) => orb.color === objective.color).length;
+    const collected = update.removedOrbs
+      .filter((orb) => orb.color === objective.color)
+      .reduce((sum, orb) => sum + (orb.special === 'energy' ? ENERGY_ORB_COLLECT_VALUE : 1), 0);
     return {
       ...objective,
       progress: objective.progress + collected,
@@ -78,5 +85,7 @@ export function remainingObjectiveCount(objective: Objective): number {
 }
 
 export function collectedColorCount(orbs: readonly Orb[], color: OrbColor): number {
-  return orbs.filter((orb) => orb.color === color).length;
+  return orbs
+    .filter((orb) => orb.color === color)
+    .reduce((sum, orb) => sum + (orb.special === 'energy' ? ENERGY_ORB_COLLECT_VALUE : 1), 0);
 }

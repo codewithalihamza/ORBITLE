@@ -110,7 +110,7 @@ export default function HomeScreen() {
         <View style={styles.hero}>
           <OrbitleLogo markSize={markSize} compact={compact} />
           <GameText variant="body" color={palette.textMuted} align="center">
-            Spin the rings, match the glow, and light the next gate.
+            Link matching orbs, clear each objective, and open the next level.
           </GameText>
         </View>
 
@@ -134,7 +134,7 @@ export default function HomeScreen() {
             </GameText>
           </Pressable>
           <GameText variant="caption" color={palette.textMuted} align="center">
-            {hydrated ? `Orbit ${highestUnlocked} is open` : 'Restoring saved progress'}
+            {hydrated ? `Level ${highestUnlocked} is open` : 'Restoring saved progress'}
           </GameText>
         </View>
       </View>

@@ -10,6 +10,7 @@ import {
   generateBoard,
   hasValidMove,
   isBoardFilled,
+  unlockAdjacentLocks,
 } from './board';
 import { extendConnection, startConnection, validateConnection } from './connection';
 import { DEFAULT_BOARD_COLS, DEFAULT_BOARD_ROWS, DEFAULT_ORB_COLORS } from './constants';
@@ -438,6 +439,93 @@ describe('applyMove', () => {
       }),
       true,
     );
+  });
+});
+
+describe('obstacles, locks, and energy orbs', () => {
+  it('keeps blocker cells empty and unselectable', () => {
+    const board = generateBoard({
+      rows: 5,
+      cols: 5,
+      seed: 21,
+      obstacles: [{ row: 2, col: 2, kind: 'blocker' }],
+    });
+    const blocker = board.cells[2]?.[2];
+    assert.equal(blocker?.obstacle, true);
+    assert.equal(blocker?.orb, null);
+
+    const result = validateConnection(board, [
+      { row: 2, col: 1 },
+      { row: 2, col: 2 },
+      { row: 2, col: 3 },
+    ]);
+    assert.equal(result.valid, false);
+    assert.equal(result.reason, 'obstacleCell');
+  });
+
+  it('rejects locked orbs until a neighboring clear unlocks them', () => {
+    const board = createBoardFromGrid([
+      ['cyan', 'cyan', 'cyan'],
+      ['pink', 'violet', 'orange'],
+      ['yellow', 'pink', 'violet'],
+    ]);
+    const locked = board.cells[1]?.[1];
+    assert.ok(locked);
+    if (!locked) {
+      return;
+    }
+    locked.locked = true;
+    locked.lockHits = 1;
+
+    const blocked = validateConnection(board, [
+      { row: 1, col: 0 },
+      { row: 1, col: 1 },
+      { row: 1, col: 2 },
+    ]);
+    assert.equal(blocked.reason, 'lockedCell');
+
+    const unlocked = unlockAdjacentLocks(board, [
+      { row: 0, col: 0 },
+      { row: 0, col: 1 },
+      { row: 0, col: 2 },
+    ]);
+    assert.equal(unlocked.cells[1]?.[1]?.locked, false);
+  });
+
+  it('awards bonus score when an energy orb is collected', () => {
+    const board = createBoardFromGrid([
+      ['cyan', 'cyan', 'cyan'],
+      ['pink', 'violet', 'orange'],
+      ['yellow', 'pink', 'violet'],
+    ]);
+    const energy = board.cells[0]?.[1]?.orb;
+    assert.ok(energy);
+    if (!energy) {
+      return;
+    }
+    energy.special = 'energy';
+
+    const state = {
+      ...createGameState(
+        createDefaultLevel({
+          rows: 3,
+          cols: 3,
+          moveLimit: 3,
+          seed: 8,
+          objectives: [{ id: 'score', kind: 'score', target: 90, progress: 0 }],
+        }),
+      ),
+      board,
+    };
+
+    const result = applyMove(state, [
+      { row: 0, col: 0 },
+      { row: 0, col: 1 },
+      { row: 0, col: 2 },
+    ]);
+
+    assert.equal(result.accepted, true);
+    assert.equal(result.scoreGained, 140);
   });
 });
 
