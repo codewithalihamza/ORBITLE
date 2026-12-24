@@ -341,6 +341,19 @@ export function applyRainbowOrb(state: GameState, position: CellPosition): Boost
   };
 }
 
+export function reviveFailedAttempt(state: GameState, amount = EXTRA_MOVES_AMOUNT): GameState {
+  if (state.status !== 'failed') {
+    return cloneGameState(state);
+  }
+
+  const added = Number.isFinite(amount) ? Math.max(0, Math.trunc(amount)) : 0;
+  return withStatus({
+    ...cloneGameState(state),
+    movesRemaining: state.movesRemaining + added,
+    selectedConnection: createEmptyConnection(),
+  });
+}
+
 export function applyExtraMoves(state: GameState, amount = EXTRA_MOVES_AMOUNT): BoosterResult {
   if (state.status !== 'playing') {
     return rejectBooster(state, 'levelOver');

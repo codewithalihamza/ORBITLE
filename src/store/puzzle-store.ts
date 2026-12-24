@@ -28,6 +28,7 @@ type PuzzleState = {
     ConnectionInvalidReason | 'levelOver' | 'invalidTarget' | 'alreadyRainbow' | null;
   targetingBooster: TargetingBoosterId | null;
   startPuzzle: (level: Level) => void;
+  startPuzzleFromSnapshot: (level: Level, gameState: GameState) => void;
   resetPuzzle: () => void;
   endPuzzle: () => void;
   setPaused: (value: boolean) => void;
@@ -57,6 +58,15 @@ export const usePuzzleStore = create<PuzzleState>((set, get) => ({
     set({
       level,
       gameState: createGameState(level),
+      isPaused: false,
+      isResolvingMove: false,
+      lastInvalidReason: null,
+      targetingBooster: null,
+    }),
+  startPuzzleFromSnapshot: (level, gameState) =>
+    set({
+      level,
+      gameState,
       isPaused: false,
       isResolvingMove: false,
       lastInvalidReason: null,

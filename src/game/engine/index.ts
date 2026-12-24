@@ -48,6 +48,7 @@ export {
   clearSelectedConnection,
   createDefaultLevel,
   createGameState,
+  reviveFailedAttempt,
   selectConnectionCell,
 } from './session';
 export { createSeededRng } from './rng';

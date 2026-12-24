@@ -24,6 +24,7 @@ import {
   applyRainbowOrb,
   createDefaultLevel,
   createGameState,
+  reviveFailedAttempt,
   selectConnectionCell,
 } from './session';
 import type { Board, OrbColor } from '../types/engine';
@@ -623,6 +624,19 @@ describe('boosters', () => {
     const failed = applyExtraMoves({ ...playing, status: 'failed', movesRemaining: 0 });
     assert.equal(failed.accepted, false);
     assert.equal(failed.reason, 'levelOver');
+  });
+});
+
+describe('rewarded continue', () => {
+  it('revives a failed attempt with extra moves', () => {
+    const failed = {
+      ...createGameState(createDefaultLevel({ moveLimit: 8, seed: 9 })),
+      status: 'failed' as const,
+      movesRemaining: 0,
+    };
+    const revived = reviveFailedAttempt(failed, 5);
+    assert.equal(revived.status, 'playing');
+    assert.equal(revived.movesRemaining, 5);
   });
 });
 

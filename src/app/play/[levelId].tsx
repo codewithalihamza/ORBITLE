@@ -12,7 +12,9 @@ import { HudChip } from '@/components/ui/hud-chip';
 import { Screen } from '@/components/ui/screen';
 import { BOOSTERS, isTargetingBooster, type BoosterId } from '@/game/boosters';
 import { objectiveLabel } from '@/game/data/puzzle-config';
+import { cloneGameState } from '@/game/engine/session';
 import { useBoardSize, useGameSession, useGameplayAudio } from '@/game/hooks';
+import { recordLevelCompletedForAds } from '@/services';
 import { starsForClear } from '@/game/progression';
 import { playFeedback } from '@/services';
 import { useProgressStore, usePuzzleStore, useSessionStore } from '@/store';
@@ -63,6 +65,7 @@ export default function PlayScreen() {
   const boosters = useProgressStore((state) => state.boosters);
   const coins = useProgressStore((state) => state.coins);
   const dailyChallenge = useSessionStore((state) => state.isDailyChallenge);
+  const captureFailedAttempt = useSessionStore((state) => state.captureFailedAttempt);
   const recordedResult = useRef(false);
   useGameplayAudio();
 
@@ -83,6 +86,7 @@ export default function PlayScreen() {
         score: gameState.score,
         movesRemaining: gameState.movesRemaining,
       });
+      recordLevelCompletedForAds();
       if (dailyChallenge) {
         completeDailyPuzzle();
       }
@@ -93,6 +97,10 @@ export default function PlayScreen() {
     }
 
     if (gameState.status === 'failed') {
+      captureFailedAttempt({
+        levelId: level.id,
+        gameState: cloneGameState(gameState),
+      });
       recordLevelFailure({
         levelId: level.id,
         score: gameState.score,
@@ -103,6 +111,7 @@ export default function PlayScreen() {
       router.replace(`/failed/${level.id}`);
     }
   }, [
+    captureFailedAttempt,
     completeDailyPuzzle,
     dailyChallenge,
     gameState,

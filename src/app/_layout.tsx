@@ -10,6 +10,7 @@ import { useEffect } from 'react';
 import { StyleSheet } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
+import { useAdsBootstrap } from '@/game/hooks';
 import { useProgressStore, useSettingsStore } from '@/store';
 import { palette } from '@/theme';
 
@@ -32,6 +33,7 @@ const navigationTheme = {
 };
 
 export default function RootLayout() {
+  useAdsBootstrap();
   const reducedMotion = useSettingsStore((state) => state.reducedMotion);
   const [fontsLoaded, fontError] = useFonts({
     Fredoka_600SemiBold,
