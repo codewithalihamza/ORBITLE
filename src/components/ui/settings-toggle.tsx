@@ -1,0 +1,70 @@
+import { Pressable, StyleSheet, View } from 'react-native';
+
+import { GameText } from '@/components/ui/game-text';
+import { palette, radii, spacing } from '@/theme';
+
+type SettingsToggleProps = {
+  label: string;
+  description: string;
+  value: boolean;
+  onValueChange: (value: boolean) => void;
+};
+
+export function SettingsToggle({ label, description, value, onValueChange }: SettingsToggleProps) {
+  return (
+    <Pressable
+      accessibilityRole="switch"
+      accessibilityState={{ checked: value }}
+      onPress={() => onValueChange(!value)}
+      style={styles.row}
+    >
+      <View style={styles.copy}>
+        <GameText variant="subtitle">{label}</GameText>
+        <GameText variant="caption" color={palette.textMuted}>
+          {description}
+        </GameText>
+      </View>
+      <View style={[styles.track, value && styles.trackOn]}>
+        <View style={[styles.thumb, value && styles.thumbOn]} />
+      </View>
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    backgroundColor: palette.card,
+    borderRadius: radii.md,
+    padding: spacing.md,
+    borderWidth: 1,
+    borderColor: palette.line,
+  },
+  copy: {
+    flex: 1,
+    gap: spacing.xs,
+  },
+  track: {
+    width: 52,
+    height: 30,
+    borderRadius: radii.pill,
+    backgroundColor: palette.nebula,
+    padding: 3,
+    justifyContent: 'center',
+  },
+  trackOn: {
+    backgroundColor: palette.cyan,
+  },
+  thumb: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: palette.text,
+  },
+  thumbOn: {
+    alignSelf: 'flex-end',
+    backgroundColor: palette.void,
+  },
+});
