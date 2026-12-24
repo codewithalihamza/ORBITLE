@@ -26,6 +26,7 @@ export {
   getCell,
   hasValidMove,
   isBoardFilled,
+  isRainbowOrb,
   isSelectableCell,
   unlockAdjacentLocks,
 } from './board';
@@ -40,7 +41,10 @@ export { calculateScore, countEnergyOrbs } from './score';
 export { applyGravity, refillBoard, removeConnectedOrbs } from './resolve';
 export { checkGameOver, checkLevelCompletion } from './objectives';
 export {
+  applyExtraMoves,
+  applyHammer,
   applyMove,
+  applyRainbowOrb,
   clearSelectedConnection,
   createDefaultLevel,
   createGameState,

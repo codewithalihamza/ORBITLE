@@ -2,16 +2,19 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useRef } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { BoosterBar } from '@/components/game/booster-bar';
 import { PuzzleBoardCanvas } from '@/components/game/puzzle-board';
 import { GameButton } from '@/components/ui/game-button';
 import { GameCard } from '@/components/ui/game-card';
 import { GameText } from '@/components/ui/game-text';
 import { HudChip } from '@/components/ui/hud-chip';
 import { Screen } from '@/components/ui/screen';
+import { BOOSTERS, isTargetingBooster, type BoosterId } from '@/game/boosters';
 import { objectiveLabel } from '@/game/data/puzzle-config';
 import { useBoardSize, useGameSession } from '@/game/hooks';
 import { starsForClear } from '@/game/progression';
-import { useProgressStore, usePuzzleStore } from '@/store';
+import { playFeedback } from '@/services';
+import { useProgressStore, usePuzzleStore, useSessionStore } from '@/store';
 import { palette, radii, spacing } from '@/theme';
 
 function invalidCopy(reason: string | null): string | null {
@@ -27,22 +30,38 @@ function invalidCopy(reason: string | null): string | null {
   if (reason === 'obstacleCell') {
     return 'Obstacle cells cannot join a chain.';
   }
+  if (reason === 'invalidTarget') {
+    return 'That orb cannot take this booster.';
+  }
+  if (reason === 'alreadyRainbow') {
+    return 'That orb is already a rainbow orb.';
+  }
   return 'That chain cannot be played. Try a different path.';
 }
 
 export default function PlayScreen() {
   const router = useRouter();
-  const { levelId } = useLocalSearchParams<{ levelId: string }>();
+  const { levelId, mode } = useLocalSearchParams<{ levelId: string; mode?: string }>();
   const resolvedLevelId = Array.isArray(levelId) ? levelId[0] : levelId;
-  const { level, unlocked } = useGameSession(resolvedLevelId);
+  const resolvedMode = Array.isArray(mode) ? mode[0] : mode;
+  const isDailyChallenge = resolvedMode === 'daily';
+  const { level, unlocked } = useGameSession(resolvedLevelId, isDailyChallenge);
   const boardSize = useBoardSize();
   const gameState = usePuzzleStore((state) => state.gameState);
   const isPaused = usePuzzleStore((state) => state.isPaused);
   const setPaused = usePuzzleStore((state) => state.setPaused);
   const resetPuzzle = usePuzzleStore((state) => state.resetPuzzle);
   const lastInvalidReason = usePuzzleStore((state) => state.lastInvalidReason);
+  const targetingBooster = usePuzzleStore((state) => state.targetingBooster);
+  const setTargetingBooster = usePuzzleStore((state) => state.setTargetingBooster);
+  const applyExtraMovesBooster = usePuzzleStore((state) => state.applyExtraMovesBooster);
   const recordLevelResult = useProgressStore((state) => state.recordLevelResult);
   const recordLevelFailure = useProgressStore((state) => state.recordLevelFailure);
+  const completeDailyPuzzle = useProgressStore((state) => state.completeDailyPuzzle);
+  const consumeBooster = useProgressStore((state) => state.consumeBooster);
+  const boosters = useProgressStore((state) => state.boosters);
+  const coins = useProgressStore((state) => state.coins);
+  const dailyChallenge = useSessionStore((state) => state.isDailyChallenge);
   const recordedResult = useRef(false);
 
   useEffect(() => {
@@ -62,7 +81,11 @@ export default function PlayScreen() {
         score: gameState.score,
         movesRemaining: gameState.movesRemaining,
       });
+      if (dailyChallenge) {
+        completeDailyPuzzle();
+      }
       recordedResult.current = true;
+      playFeedback('reward');
       router.replace(`/complete/${level.id}`);
       return;
     }
@@ -74,9 +97,42 @@ export default function PlayScreen() {
         movesRemaining: gameState.movesRemaining,
       });
       recordedResult.current = true;
+      playFeedback('fail');
       router.replace(`/failed/${level.id}`);
     }
-  }, [gameState, level, recordLevelFailure, recordLevelResult, router]);
+  }, [
+    completeDailyPuzzle,
+    dailyChallenge,
+    gameState,
+    level,
+    recordLevelFailure,
+    recordLevelResult,
+    router,
+  ]);
+
+  const handleBoosterPress = (id: BoosterId) => {
+    if (!gameState || gameState.status !== 'playing' || isPaused) {
+      playFeedback('invalid');
+      return;
+    }
+    if ((boosters[id] ?? 0) <= 0) {
+      router.push('/shop');
+      return;
+    }
+    if (id === 'extraMoves') {
+      const result = applyExtraMovesBooster();
+      if (result?.accepted && consumeBooster('extraMoves')) {
+        playFeedback('booster');
+        return;
+      }
+      playFeedback('invalid');
+      return;
+    }
+    if (isTargetingBooster(id)) {
+      setTargetingBooster(targetingBooster === id ? null : id);
+      playFeedback('tap');
+    }
+  };
 
   if (!level) {
     return (
@@ -159,15 +215,28 @@ export default function PlayScreen() {
         <PuzzleBoardCanvas size={boardSize} />
       </View>
 
-      {hint ? (
+      {targetingBooster ? (
+        <GameText variant="caption" color={palette.gold} align="center">
+          Tap one unlocked orb to use {BOOSTERS[targetingBooster].name}.
+        </GameText>
+      ) : hint ? (
         <GameText variant="caption" color={palette.coral} align="center">
           {hint}
         </GameText>
       ) : null}
 
+      <View style={styles.boosterWrap}>
+        <BoosterBar
+          counts={boosters}
+          targeting={targetingBooster}
+          disabled={!gameState || gameState.status !== 'playing' || isPaused}
+          onPress={handleBoosterPress}
+        />
+      </View>
+
       <View style={styles.footerRow}>
         <HudChip label="Moves left" value={String(gameState?.movesRemaining ?? level.maxMoves)} />
-        <HudChip label="Reward" value={`${level.rewardCoins}`} />
+        <HudChip label="Coins" value={String(coins)} />
       </View>
 
       {isPaused ? (
@@ -227,8 +296,12 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'center',
   },
+  boosterWrap: {
+    marginTop: spacing.sm,
+    zIndex: 2,
+  },
   footerRow: {
-    marginTop: spacing.md,
+    marginTop: spacing.sm,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',

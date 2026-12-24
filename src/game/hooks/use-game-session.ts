@@ -4,7 +4,7 @@ import { getLevelById } from '@/game/data';
 import { createEngineLevelFromDefinition } from '@/game/data/puzzle-config';
 import { useProgressStore, usePuzzleStore, useSessionStore } from '@/store';
 
-export function useGameSession(levelId: string | undefined) {
+export function useGameSession(levelId: string | undefined, isDailyChallenge = false) {
   const startSession = useSessionStore((state) => state.startSession);
   const endSession = useSessionStore((state) => state.endSession);
   const startPuzzle = usePuzzleStore((state) => state.startPuzzle);
@@ -20,14 +20,23 @@ export function useGameSession(levelId: string | undefined) {
     }
 
     startPuzzle(createEngineLevelFromDefinition(level));
-    startSession(level.id);
+    startSession(level.id, isDailyChallenge);
     markLevelOpened(level.id);
 
     return () => {
       endPuzzle();
       endSession();
     };
-  }, [endPuzzle, endSession, level, markLevelOpened, startPuzzle, startSession, unlocked]);
+  }, [
+    endPuzzle,
+    endSession,
+    isDailyChallenge,
+    level,
+    markLevelOpened,
+    startPuzzle,
+    startSession,
+    unlocked,
+  ]);
 
   return {
     level,

@@ -4,7 +4,7 @@ export type ObjectiveKind = 'score' | 'collectColor' | 'clearOrbs';
 
 export type LevelStatus = 'playing' | 'completed' | 'failed';
 
-export type SpecialOrbKind = 'energy';
+export type SpecialOrbKind = 'energy' | 'rainbow';
 
 export type ObstacleKind = 'blocker' | 'locked';
 
@@ -109,6 +109,16 @@ export interface GameState {
 export interface MoveResult {
   accepted: boolean;
   reason: ConnectionInvalidReason | 'levelOver' | null;
+  scoreGained: number;
+  removedCount: number;
+  state: GameState;
+}
+
+export type BoosterInvalidReason = 'levelOver' | 'invalidTarget' | 'alreadyRainbow';
+
+export interface BoosterResult {
+  accepted: boolean;
+  reason: BoosterInvalidReason | null;
   scoreGained: number;
   removedCount: number;
   state: GameState;

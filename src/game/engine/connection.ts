@@ -1,11 +1,19 @@
 import { MIN_CONNECTION_LENGTH } from './constants';
 import { areCellsAdjacent } from './adjacency';
-import { getCell, isInsideBoard, isObstacleCell, isSelectableCell, positionsEqual } from './board';
+import {
+  getCell,
+  isInsideBoard,
+  isObstacleCell,
+  isRainbowOrb,
+  isSelectableCell,
+  positionsEqual,
+} from './board';
 import type {
   Board,
   CellPosition,
   Connection,
   ConnectionValidation,
+  Orb,
   OrbColor,
 } from '../types/engine';
 
@@ -85,10 +93,12 @@ export function validateConnection(
       return invalid('emptyCell', length, color);
     }
 
-    if (color === null) {
-      color = cell.orb.color;
-    } else if (cell.orb.color !== color) {
-      return invalid('colorMismatch', length, color);
+    if (!isRainbowOrb(cell.orb)) {
+      if (color === null) {
+        color = cell.orb.color;
+      } else if (cell.orb.color !== color) {
+        return invalid('colorMismatch', length, color);
+      }
     }
 
     if (index > 0) {
@@ -99,12 +109,33 @@ export function validateConnection(
     }
   }
 
+  const resolvedColor = color ?? firstOrbColor(board, path);
+
   return {
     valid: true,
     reason: null,
-    color,
+    color: resolvedColor,
     length,
   };
+}
+
+function firstOrbColor(board: Board, path: readonly CellPosition[]): OrbColor | null {
+  for (const position of path) {
+    const orb = getCell(board, position)?.orb;
+    if (orb) {
+      return orb.color;
+    }
+  }
+  return null;
+}
+
+export function connectionMatchColor(orbs: readonly Orb[]): OrbColor | null {
+  for (const orb of orbs) {
+    if (!isRainbowOrb(orb)) {
+      return orb.color;
+    }
+  }
+  return orbs[0]?.color ?? null;
 }
 
 export function isValidConnection(
@@ -122,7 +153,7 @@ export function startConnection(board: Board, position: CellPosition): Connectio
 
   return {
     cells: [{ row: position.row, col: position.col }],
-    color: cell.orb.color,
+    color: isRainbowOrb(cell.orb) ? null : cell.orb.color,
   };
 }
 
@@ -164,7 +195,12 @@ export function extendConnection(
     return cloneConnection(connection);
   }
 
-  if (!areCellsAdjacent(last, position) || cell.orb.color !== connection.color) {
+  if (!areCellsAdjacent(last, position)) {
+    return cloneConnection(connection);
+  }
+
+  const nextIsRainbow = isRainbowOrb(cell.orb);
+  if (connection.color && !nextIsRainbow && cell.orb.color !== connection.color) {
     return cloneConnection(connection);
   }
 
@@ -173,6 +209,6 @@ export function extendConnection(
       ...connection.cells.map((entry) => ({ row: entry.row, col: entry.col })),
       { ...position },
     ],
-    color: connection.color,
+    color: connection.color ?? (nextIsRainbow ? null : cell.orb.color),
   };
 }

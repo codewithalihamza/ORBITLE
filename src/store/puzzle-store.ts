@@ -1,12 +1,17 @@
 import { create } from 'zustand';
 
+import type { TargetingBoosterId } from '@/game/boosters';
 import {
+  applyExtraMoves,
+  applyHammer,
   applyMove,
+  applyRainbowOrb,
   clearSelectedConnection,
   createGameState,
   selectConnectionCell,
 } from '@/game/engine/session';
 import type {
+  BoosterResult,
   CellPosition,
   ConnectionInvalidReason,
   GameState,
@@ -19,15 +24,20 @@ type PuzzleState = {
   level: Level | null;
   isPaused: boolean;
   isResolvingMove: boolean;
-  lastInvalidReason: ConnectionInvalidReason | 'levelOver' | null;
+  lastInvalidReason:
+    ConnectionInvalidReason | 'levelOver' | 'invalidTarget' | 'alreadyRainbow' | null;
+  targetingBooster: TargetingBoosterId | null;
   startPuzzle: (level: Level) => void;
   resetPuzzle: () => void;
   endPuzzle: () => void;
   setPaused: (value: boolean) => void;
   setResolvingMove: (value: boolean) => void;
+  setTargetingBooster: (value: TargetingBoosterId | null) => void;
   tryExtendSelection: (position: CellPosition) => void;
   clearSelection: () => void;
   commitSelection: () => MoveResult | null;
+  applyTargetedBooster: (position: CellPosition) => BoosterResult | null;
+  applyExtraMovesBooster: () => BoosterResult | null;
   setGameState: (state: GameState) => void;
 };
 
@@ -42,6 +52,7 @@ export const usePuzzleStore = create<PuzzleState>((set, get) => ({
   isPaused: false,
   isResolvingMove: false,
   lastInvalidReason: null,
+  targetingBooster: null,
   startPuzzle: (level) =>
     set({
       level,
@@ -49,6 +60,7 @@ export const usePuzzleStore = create<PuzzleState>((set, get) => ({
       isPaused: false,
       isResolvingMove: false,
       lastInvalidReason: null,
+      targetingBooster: null,
     }),
   resetPuzzle: () => {
     const level = get().level;
@@ -60,6 +72,7 @@ export const usePuzzleStore = create<PuzzleState>((set, get) => ({
       isPaused: false,
       isResolvingMove: false,
       lastInvalidReason: null,
+      targetingBooster: null,
     });
   },
   endPuzzle: () =>
@@ -69,12 +82,21 @@ export const usePuzzleStore = create<PuzzleState>((set, get) => ({
       isPaused: false,
       isResolvingMove: false,
       lastInvalidReason: null,
+      targetingBooster: null,
     }),
-  setPaused: (value) => set({ isPaused: value }),
+  setPaused: (value) =>
+    set({ isPaused: value, targetingBooster: value ? null : get().targetingBooster }),
   setResolvingMove: (value) => set({ isResolvingMove: value }),
+  setTargetingBooster: (value) => set({ targetingBooster: value, lastInvalidReason: null }),
   tryExtendSelection: (position) => {
     const current = get().gameState;
-    if (!current || current.status !== 'playing' || get().isPaused || get().isResolvingMove) {
+    if (
+      !current ||
+      current.status !== 'playing' ||
+      get().isPaused ||
+      get().isResolvingMove ||
+      get().targetingBooster
+    ) {
       return;
     }
 
@@ -103,7 +125,13 @@ export const usePuzzleStore = create<PuzzleState>((set, get) => ({
   },
   commitSelection: () => {
     const current = get().gameState;
-    if (!current || current.status !== 'playing' || get().isPaused || get().isResolvingMove) {
+    if (
+      !current ||
+      current.status !== 'playing' ||
+      get().isPaused ||
+      get().isResolvingMove ||
+      get().targetingBooster
+    ) {
       return null;
     }
 
@@ -111,6 +139,42 @@ export const usePuzzleStore = create<PuzzleState>((set, get) => ({
     set({
       gameState: result.accepted ? result.state : clearSelectedConnection(current),
       lastInvalidReason: result.accepted ? null : result.reason,
+    });
+    return result;
+  },
+  applyTargetedBooster: (position) => {
+    const current = get().gameState;
+    const targeting = get().targetingBooster;
+    if (
+      !current ||
+      !targeting ||
+      current.status !== 'playing' ||
+      get().isPaused ||
+      get().isResolvingMove
+    ) {
+      return null;
+    }
+
+    const result =
+      targeting === 'hammer' ? applyHammer(current, position) : applyRainbowOrb(current, position);
+    set({
+      gameState: result.accepted ? result.state : current,
+      lastInvalidReason: result.accepted ? null : result.reason,
+      targetingBooster: result.accepted ? null : targeting,
+    });
+    return result;
+  },
+  applyExtraMovesBooster: () => {
+    const current = get().gameState;
+    if (!current || current.status !== 'playing' || get().isPaused || get().isResolvingMove) {
+      return null;
+    }
+
+    const result = applyExtraMoves(current);
+    set({
+      gameState: result.accepted ? result.state : current,
+      lastInvalidReason: result.accepted ? null : result.reason,
+      targetingBooster: null,
     });
     return result;
   },

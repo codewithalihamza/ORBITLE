@@ -12,6 +12,8 @@ export { objectivesFromDefinition } from './game';
 
 export type {
   Board,
+  BoosterInvalidReason,
+  BoosterResult,
   Cell,
   CellPosition,
   Connection,

@@ -11,7 +11,7 @@ export type OrbSprite = {
   row: number;
   col: number;
   locked: boolean;
-  special?: 'energy';
+  special?: 'energy' | 'rainbow';
 };
 
 export type TransitionSnapshot = Record<

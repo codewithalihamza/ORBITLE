@@ -1,8 +1,26 @@
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 
+import {
+  BOOSTERS,
+  consumeBooster,
+  grantBooster,
+  sanitizeInventory,
+  type BoosterId,
+} from '@/game/boosters';
 import { FIRST_LEVEL_ID } from '@/game/data';
-import { DAILY_REWARD_COINS, getLocalDateKey, getPlayerLevel, STARTING_COINS } from '@/game/daily';
+import {
+  applyDailyClaim,
+  createDailyRewardState,
+  evaluateDailyClaim,
+  getPlayerLevel,
+  markDailyPuzzleComplete,
+  observeDailyClock,
+  STARTING_COINS,
+  type DailyClaimCheck,
+  type DailyRewardState,
+} from '@/game/daily';
+import { clampCoins, creditCoins, debitCoins } from '@/game/economy';
 import {
   completeLevel,
   createInitialProgress,
@@ -10,7 +28,15 @@ import {
   isLevelUnlocked,
   type PlayerProgress,
 } from '@/game/progression';
-import { STORAGE_KEYS, zustandStorage } from '@/services';
+import {
+  DEFAULT_ORB_THEME_ID,
+  getOrbTheme,
+  isOrbThemeId,
+  isThemeUnlocked,
+  sanitizeUnlockedThemes,
+  type OrbThemeId,
+} from '@/game/themes';
+import { STORAGE_KEYS, zustandStorage } from '@/services/storage';
 
 export type LastLevelResult = {
   levelId: string;
@@ -22,45 +48,60 @@ export type LastLevelResult = {
   movesRemaining: number;
 };
 
-type ProgressState = PlayerProgress & {
-  lastPlayedLevelId: string | null;
-  dailyClaimedDate: string | null;
-  dailyAttemptedDate: string | null;
-  lastResult: LastLevelResult | null;
-  hasHydrated: boolean;
-  isLevelUnlocked: (levelId: string) => boolean;
-  isLevelCompleted: (levelId: string) => boolean;
-  getStars: (levelId: string) => number;
-  getScore: (levelId: string) => number;
-  getPlayerLevel: () => number;
-  markLevelOpened: (levelId: string) => void;
-  markDailyAttempted: () => void;
-  claimDailyReward: () => boolean;
-  addCoins: (amount: number) => void;
-  resetProgress: () => void;
-  recordLevelResult: (input: {
-    levelId: string;
-    stars: number;
-    score: number;
-    movesRemaining: number;
-  }) => LastLevelResult;
-  recordLevelFailure: (input: {
-    levelId: string;
-    score: number;
-    movesRemaining: number;
-  }) => LastLevelResult;
-  setHasHydrated: (value: boolean) => void;
-};
+type ProgressState = PlayerProgress &
+  DailyRewardState & {
+    lastPlayedLevelId: string | null;
+    lastResult: LastLevelResult | null;
+    hasHydrated: boolean;
+    isLevelUnlocked: (levelId: string) => boolean;
+    isLevelCompleted: (levelId: string) => boolean;
+    getStars: (levelId: string) => number;
+    getScore: (levelId: string) => number;
+    getPlayerLevel: () => number;
+    markLevelOpened: (levelId: string) => void;
+    touchDailyClock: () => void;
+    getDailyLoginStatus: () => DailyClaimCheck;
+    getDailyPuzzleStatus: () => DailyClaimCheck;
+    claimDailyLoginReward: () => DailyClaimCheck;
+    completeDailyPuzzle: () => DailyClaimCheck;
+    purchaseBooster: (id: BoosterId) => boolean;
+    consumeBooster: (id: BoosterId) => boolean;
+    purchaseTheme: (id: OrbThemeId) => boolean;
+    selectTheme: (id: OrbThemeId) => boolean;
+    resetProgress: () => void;
+    recordLevelResult: (input: {
+      levelId: string;
+      stars: number;
+      score: number;
+      movesRemaining: number;
+    }) => LastLevelResult;
+    recordLevelFailure: (input: {
+      levelId: string;
+      score: number;
+      movesRemaining: number;
+    }) => LastLevelResult;
+    setHasHydrated: (value: boolean) => void;
+  };
 
 const INITIAL_PROGRESS = createInitialProgress(STARTING_COINS);
+const INITIAL_DAILY = createDailyRewardState();
+
+function dailySlice(state: ProgressState): DailyRewardState {
+  return {
+    lastSeenAt: state.lastSeenAt,
+    lastLoginClaimDate: state.lastLoginClaimDate,
+    loginStreak: state.loginStreak,
+    lastPuzzleClaimDate: state.lastPuzzleClaimDate,
+    lastPuzzleCompleteDate: state.lastPuzzleCompleteDate,
+  };
+}
 
 export const useProgressStore = create<ProgressState>()(
   persist(
     (set, get) => ({
       ...INITIAL_PROGRESS,
+      ...INITIAL_DAILY,
       lastPlayedLevelId: FIRST_LEVEL_ID,
-      dailyClaimedDate: null,
-      dailyAttemptedDate: null,
       lastResult: null,
       hasHydrated: false,
       isLevelUnlocked: (levelId) => isLevelUnlocked(get(), levelId),
@@ -69,25 +110,85 @@ export const useProgressStore = create<ProgressState>()(
       getScore: (levelId) => get().scoresByLevel[levelId] ?? 0,
       getPlayerLevel: () => getPlayerLevel(get().highestUnlocked, get().starsByLevel),
       markLevelOpened: (levelId) => set({ lastPlayedLevelId: levelId }),
-      markDailyAttempted: () => set({ dailyAttemptedDate: getLocalDateKey() }),
-      claimDailyReward: () => {
-        const today = getLocalDateKey();
-        if (get().dailyClaimedDate === today) {
+      touchDailyClock: () => set(observeDailyClock(dailySlice(get()))),
+      getDailyLoginStatus: () => evaluateDailyClaim(dailySlice(get()), 'login'),
+      getDailyPuzzleStatus: () => evaluateDailyClaim(dailySlice(get()), 'puzzle'),
+      claimDailyLoginReward: () => {
+        const result = applyDailyClaim(dailySlice(get()), 'login');
+        if (!result.check.allowed) {
+          set(result.state);
+          return result.check;
+        }
+        const credited = creditCoins(get().coins, result.check.coins);
+        set({
+          ...result.state,
+          coins: credited.coins,
+        });
+        return result.check;
+      },
+      completeDailyPuzzle: () => {
+        const completed = markDailyPuzzleComplete(dailySlice(get()));
+        const paid = applyDailyClaim(completed, 'puzzle');
+        if (!paid.check.allowed) {
+          set(paid.state);
+          return paid.check;
+        }
+        const credited = creditCoins(get().coins, paid.check.coins);
+        set({
+          ...paid.state,
+          coins: credited.coins,
+        });
+        return paid.check;
+      },
+      purchaseBooster: (id) => {
+        const booster = BOOSTERS[id];
+        const spent = debitCoins(get().coins, booster.cost);
+        if (!spent.ok) {
           return false;
         }
         set({
-          coins: get().coins + DAILY_REWARD_COINS,
-          dailyClaimedDate: today,
+          coins: spent.coins,
+          boosters: grantBooster(get().boosters, id, 1),
         });
         return true;
       },
-      addCoins: (amount) => set({ coins: Math.max(0, get().coins + amount) }),
+      consumeBooster: (id) => {
+        const used = consumeBooster(get().boosters, id);
+        if (!used.ok) {
+          return false;
+        }
+        set({ boosters: used.inventory });
+        return true;
+      },
+      purchaseTheme: (id) => {
+        const theme = getOrbTheme(id);
+        if (isThemeUnlocked(get().unlockedThemeIds, theme.id)) {
+          set({ selectedThemeId: theme.id });
+          return true;
+        }
+        const spent = debitCoins(get().coins, theme.cost);
+        if (!spent.ok) {
+          return false;
+        }
+        set({
+          coins: spent.coins,
+          unlockedThemeIds: sanitizeUnlockedThemes([...get().unlockedThemeIds, theme.id]),
+          selectedThemeId: theme.id,
+        });
+        return true;
+      },
+      selectTheme: (id) => {
+        if (!isOrbThemeId(id) || !isThemeUnlocked(get().unlockedThemeIds, id)) {
+          return false;
+        }
+        set({ selectedThemeId: id });
+        return true;
+      },
       resetProgress: () =>
         set({
           ...createInitialProgress(STARTING_COINS),
+          ...createDailyRewardState(),
           lastPlayedLevelId: FIRST_LEVEL_ID,
-          dailyClaimedDate: null,
-          dailyAttemptedDate: null,
           lastResult: null,
         }),
       recordLevelResult: ({ levelId, stars, score, movesRemaining }) => {
@@ -132,27 +233,54 @@ export const useProgressStore = create<ProgressState>()(
         completedLevelIds: state.completedLevelIds,
         lastPlayedLevelId: state.lastPlayedLevelId,
         coins: state.coins,
-        dailyClaimedDate: state.dailyClaimedDate,
-        dailyAttemptedDate: state.dailyAttemptedDate,
+        boosters: state.boosters,
+        unlockedThemeIds: state.unlockedThemeIds,
+        selectedThemeId: state.selectedThemeId,
+        lastSeenAt: state.lastSeenAt,
+        lastLoginClaimDate: state.lastLoginClaimDate,
+        loginStreak: state.loginStreak,
+        lastPuzzleClaimDate: state.lastPuzzleClaimDate,
+        lastPuzzleCompleteDate: state.lastPuzzleCompleteDate,
       }),
       merge: (persisted, current) => {
-        const saved = (persisted ?? {}) as Partial<ProgressState>;
+        const saved = (persisted ?? {}) as Partial<ProgressState> & {
+          dailyClaimedDate?: string | null;
+          dailyAttemptedDate?: string | null;
+        };
         const starsByLevel = saved.starsByLevel ?? current.starsByLevel;
         const completedFromStars = Object.entries(starsByLevel)
           .filter(([, stars]) => stars > 0)
           .map(([levelId]) => levelId);
+        const unlockedThemeIds = sanitizeUnlockedThemes(saved.unlockedThemeIds);
+        const selectedThemeId =
+          saved.selectedThemeId &&
+          isOrbThemeId(saved.selectedThemeId) &&
+          isThemeUnlocked(unlockedThemeIds, saved.selectedThemeId)
+            ? saved.selectedThemeId
+            : DEFAULT_ORB_THEME_ID;
 
         return {
           ...current,
           ...saved,
-          coins: typeof saved.coins === 'number' ? saved.coins : current.coins,
+          coins: clampCoins(typeof saved.coins === 'number' ? saved.coins : current.coins),
           scoresByLevel: saved.scoresByLevel ?? current.scoresByLevel,
           completedLevelIds:
             saved.completedLevelIds && saved.completedLevelIds.length > 0
               ? saved.completedLevelIds
               : completedFromStars,
-          dailyClaimedDate: saved.dailyClaimedDate ?? current.dailyClaimedDate,
-          dailyAttemptedDate: saved.dailyAttemptedDate ?? current.dailyAttemptedDate,
+          boosters: sanitizeInventory(saved.boosters),
+          unlockedThemeIds,
+          selectedThemeId,
+          lastSeenAt: typeof saved.lastSeenAt === 'number' ? saved.lastSeenAt : current.lastSeenAt,
+          lastLoginClaimDate: saved.lastLoginClaimDate ?? current.lastLoginClaimDate,
+          loginStreak:
+            typeof saved.loginStreak === 'number' ? Math.max(0, Math.trunc(saved.loginStreak)) : 0,
+          lastPuzzleClaimDate:
+            saved.lastPuzzleClaimDate ?? saved.dailyClaimedDate ?? current.lastPuzzleClaimDate,
+          lastPuzzleCompleteDate:
+            saved.lastPuzzleCompleteDate ??
+            saved.dailyAttemptedDate ??
+            current.lastPuzzleCompleteDate,
           lastResult: current.lastResult,
         };
       },

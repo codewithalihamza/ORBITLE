@@ -6,7 +6,8 @@ type SessionState = {
   levelId: string | null;
   phase: SessionPhase;
   focusedRing: number | null;
-  startSession: (levelId: string) => void;
+  isDailyChallenge: boolean;
+  startSession: (levelId: string, isDailyChallenge?: boolean) => void;
   setFocusedRing: (ringIndex: number | null) => void;
   endSession: () => void;
 };
@@ -15,11 +16,13 @@ export const useSessionStore = create<SessionState>((set) => ({
   levelId: null,
   phase: 'idle',
   focusedRing: null,
-  startSession: (levelId) =>
+  isDailyChallenge: false,
+  startSession: (levelId, isDailyChallenge = false) =>
     set({
       levelId,
       phase: 'ready',
       focusedRing: null,
+      isDailyChallenge,
     }),
   setFocusedRing: (ringIndex) => set({ focusedRing: ringIndex }),
   endSession: () =>
@@ -27,5 +30,6 @@ export const useSessionStore = create<SessionState>((set) => ({
       levelId: null,
       phase: 'idle',
       focusedRing: null,
+      isDailyChallenge: false,
     }),
 }));

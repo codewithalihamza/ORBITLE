@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 
 import { AnimatedOrb } from '@/components/art/animated-orb';
@@ -12,7 +12,9 @@ import { HudChip } from '@/components/ui/hud-chip';
 import { IconButton } from '@/components/ui/icon-button';
 import { Screen } from '@/components/ui/screen';
 import { FIRST_LEVEL_ID } from '@/game/data';
+import { loginRewardForStreak } from '@/game/daily';
 import { useStoresHydrated } from '@/game/hooks';
+import { playFeedback } from '@/services';
 import { useProgressStore } from '@/store';
 import { palette, spacing } from '@/theme';
 
@@ -25,12 +27,26 @@ export default function HomeScreen() {
   const highestUnlocked = useProgressStore((state) => state.highestUnlocked);
   const starsByLevel = useProgressStore((state) => state.starsByLevel);
   const playerLevel = useProgressStore((state) => state.getPlayerLevel());
+  const loginStreak = useProgressStore((state) => state.loginStreak);
+  const getDailyLoginStatus = useProgressStore((state) => state.getDailyLoginStatus);
+  const claimDailyLoginReward = useProgressStore((state) => state.claimDailyLoginReward);
+  const touchDailyClock = useProgressStore((state) => state.touchDailyClock);
   const continueLevelId = lastPlayedLevelId ?? FIRST_LEVEL_ID;
+  const loginStatus = hydrated ? getDailyLoginStatus() : null;
+  const nextLoginReward = loginRewardForStreak(
+    loginStatus?.allowed ? loginStatus.nextStreak : Math.max(1, loginStreak),
+  );
   const compact = height < 720 || width < 370;
   const markSize = Math.max(108, Math.min(width * 0.42, height * 0.22, 168));
   const orbSize = compact ? 54 : 68;
   const [walletOpen, setWalletOpen] = useState(false);
   const starCount = Object.values(starsByLevel).reduce((sum, value) => sum + value, 0);
+
+  useEffect(() => {
+    if (hydrated) {
+      touchDailyClock();
+    }
+  }, [hydrated, touchDailyClock]);
 
   return (
     <Screen>
@@ -95,14 +111,36 @@ export default function HomeScreen() {
             <GameText variant="subtitle">Star vault</GameText>
             <GameText variant="body" color={palette.textMuted}>
               {hydrated
-                ? `${coins} coins and ${starCount} stars. Daily Challenge adds more shine.`
+                ? `${coins} coins and ${starCount} stars. Login streak ${loginStreak}.`
                 : 'Opening your vault…'}
             </GameText>
+            <GameButton
+              label={
+                loginStatus?.allowed
+                  ? `Claim login gift · +${nextLoginReward}`
+                  : loginStatus?.reason === 'clockRollback'
+                    ? 'Clock rollback blocked'
+                    : 'Login gift claimed'
+              }
+              variant="gold"
+              size="sm"
+              disabled={!hydrated || !loginStatus?.allowed}
+              onPress={() => {
+                const result = claimDailyLoginReward();
+                playFeedback(result.allowed ? 'reward' : 'invalid');
+              }}
+            />
             <GameButton
               label="Daily Challenge"
               variant="daily"
               size="sm"
               onPress={() => router.push('/daily')}
+            />
+            <GameButton
+              label="Shop"
+              variant="secondary"
+              size="sm"
+              onPress={() => router.push('/shop')}
             />
           </GameCard>
         ) : null}
@@ -122,11 +160,27 @@ export default function HomeScreen() {
             onPress={() => router.push(`/play/${continueLevelId}`)}
           />
           <GameButton
-            label="Daily Challenge"
+            label={
+              loginStatus?.allowed ? `Claim login gift · +${nextLoginReward}` : 'Daily Challenge'
+            }
             variant="daily"
             size="lg"
             disabled={!hydrated}
-            onPress={() => router.push('/daily')}
+            onPress={() => {
+              if (loginStatus?.allowed) {
+                const result = claimDailyLoginReward();
+                playFeedback(result.allowed ? 'reward' : 'invalid');
+                return;
+              }
+              router.push('/daily');
+            }}
+          />
+          <GameButton
+            label="Shop"
+            variant="secondary"
+            size="lg"
+            disabled={!hydrated}
+            onPress={() => router.push('/shop')}
           />
           <Pressable onPress={() => router.push('/how-to-play')} style={styles.howTo}>
             <GameText variant="caption" color={palette.cyan} align="center">

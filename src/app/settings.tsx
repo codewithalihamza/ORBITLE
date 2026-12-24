@@ -19,14 +19,18 @@ export default function SettingsScreen() {
   const resetProgress = useProgressStore((state) => state.resetProgress);
 
   const confirmReset = () => {
-    Alert.alert('Reset progress?', 'Stars and unlocked levels will return to the first orbit.', [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Reset',
-        style: 'destructive',
-        onPress: () => resetProgress(),
-      },
-    ]);
+    Alert.alert(
+      'Reset progress?',
+      'Stars, coins, boosters, themes, and unlocked levels will return to the first orbit.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Reset',
+          style: 'destructive',
+          onPress: () => resetProgress(),
+        },
+      ],
+    );
   };
 
   return (
@@ -47,13 +51,13 @@ export default function SettingsScreen() {
       <View style={styles.list}>
         <SettingsToggle
           label="Sound"
-          description="Keep music and effects ready for gameplay."
+          description="Play match, booster, reward, and fail effects."
           value={soundEnabled}
           onValueChange={setSoundEnabled}
         />
         <SettingsToggle
-          label="Haptics"
-          description="Use vibration on supported Android devices."
+          label="Vibration"
+          description="Use haptic feedback on supported devices."
           value={hapticsEnabled}
           onValueChange={setHapticsEnabled}
         />

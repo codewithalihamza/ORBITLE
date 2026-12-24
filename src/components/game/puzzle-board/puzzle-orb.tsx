@@ -3,8 +3,7 @@ import { BlurMask, Circle, Group, RadialGradient, vec } from '@shopify/react-nat
 import { useDerivedValue, type SharedValue } from 'react-native-reanimated';
 
 import type { TransitionSnapshot } from './use-orb-transition';
-import { engineOrbToTone } from '@/game/visual/orb-tone';
-import { orbTones } from '@/theme';
+import type { OrbTonePaint } from '@/game/themes';
 import type { OrbColor as EngineOrbColor } from '@/game/types';
 
 type PuzzleOrbProps = {
@@ -20,7 +19,8 @@ type PuzzleOrbProps = {
   selected: boolean;
   reducedMotion: boolean;
   locked?: boolean;
-  special?: 'energy';
+  special?: 'energy' | 'rainbow';
+  tone: OrbTonePaint;
 };
 
 function phaseForId(id: string): number {
@@ -33,7 +33,6 @@ function phaseForId(id: string): number {
 
 export const PuzzleOrb = memo(function PuzzleOrb({
   id,
-  color,
   radius,
   clock,
   motionProgress,
@@ -45,9 +44,8 @@ export const PuzzleOrb = memo(function PuzzleOrb({
   reducedMotion,
   locked = false,
   special,
+  tone,
 }: PuzzleOrbProps) {
-  const tone = orbTones[engineOrbToTone[color]];
-
   const cx = useDerivedValue(() => {
     const from = fromSnapshot.value[id];
     const to = toSnapshot.value[id];
@@ -123,6 +121,16 @@ export const PuzzleOrb = memo(function PuzzleOrb({
           cy={cy}
           r={haloRadius}
           color="rgba(255, 209, 102, 0.95)"
+          style="stroke"
+          strokeWidth={3}
+        />
+      ) : null}
+      {special === 'rainbow' ? (
+        <Circle
+          cx={cx}
+          cy={cy}
+          r={haloRadius}
+          color="rgba(255, 255, 255, 0.95)"
           style="stroke"
           strokeWidth={3}
         />

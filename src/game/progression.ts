@@ -1,4 +1,12 @@
+import { createEmptyInventory, sanitizeInventory, type BoosterInventory } from '@/game/boosters';
 import { LAST_LEVEL_ID, LEVEL_COUNT, getLevelById, getNextLevelId } from '@/game/data/levels';
+import { clampCoins, creditCoins } from '@/game/economy';
+import {
+  DEFAULT_ORB_THEME_ID,
+  createUnlockedThemes,
+  sanitizeUnlockedThemes,
+  type OrbThemeId,
+} from '@/game/themes';
 import type { LevelDefinition } from '@/game/types';
 
 export type PlayerProgress = {
@@ -7,6 +15,9 @@ export type PlayerProgress = {
   scoresByLevel: Record<string, number>;
   completedLevelIds: string[];
   coins: number;
+  boosters: BoosterInventory;
+  unlockedThemeIds: OrbThemeId[];
+  selectedThemeId: OrbThemeId;
 };
 
 export type LevelClearInput = {
@@ -31,7 +42,10 @@ export function createInitialProgress(startingCoins: number): PlayerProgress {
     starsByLevel: {},
     scoresByLevel: {},
     completedLevelIds: [],
-    coins: startingCoins,
+    coins: clampCoins(startingCoins),
+    boosters: createEmptyInventory(),
+    unlockedThemeIds: createUnlockedThemes(),
+    selectedThemeId: DEFAULT_ORB_THEME_ID,
   };
 }
 
@@ -81,7 +95,8 @@ export function completeLevel(progress: PlayerProgress, input: LevelClearInput):
   const previousStars = progress.starsByLevel[level.id] ?? 0;
   const previousScore = progress.scoresByLevel[level.id] ?? 0;
   const firstClear = !isLevelCompleted(progress, level.id);
-  const coinsAwarded = firstClear ? level.rewardCoins : 0;
+  const coinsAwarded = firstClear ? Math.max(0, Math.trunc(level.rewardCoins)) : 0;
+  const credited = creditCoins(progress.coins, coinsAwarded);
   const numericId = Number(level.id);
   const unlockedNext = Number.isFinite(numericId)
     ? clampUnlocked(Math.max(progress.highestUnlocked, numericId + 1))
@@ -104,7 +119,10 @@ export function completeLevel(progress: PlayerProgress, input: LevelClearInput):
         [level.id]: Math.max(previousScore, Math.max(0, Math.trunc(input.score))),
       },
       completedLevelIds,
-      coins: progress.coins + coinsAwarded,
+      coins: credited.coins,
+      boosters: sanitizeInventory(progress.boosters),
+      unlockedThemeIds: sanitizeUnlockedThemes(progress.unlockedThemeIds),
+      selectedThemeId: progress.selectedThemeId,
     },
     coinsAwarded,
     firstClear,

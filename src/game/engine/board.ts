@@ -61,6 +61,40 @@ export function cloneOrb(orb: Orb): Orb {
     : { id: orb.id, color: orb.color };
 }
 
+export function isRainbowOrb(orb: Orb | null | undefined): boolean {
+  return orb?.special === 'rainbow';
+}
+
+export function orbMatchColor(orb: Orb | null | undefined): OrbColor | 'rainbow' | null {
+  if (!orb) {
+    return null;
+  }
+  return isRainbowOrb(orb) ? 'rainbow' : orb.color;
+}
+
+export function colorsAreCompatible(
+  left: OrbColor | 'rainbow' | null,
+  right: OrbColor | 'rainbow' | null,
+): boolean {
+  if (!left || !right) {
+    return false;
+  }
+  return left === 'rainbow' || right === 'rainbow' || left === right;
+}
+
+export function pathSharesMatchColor(orbs: readonly (Orb | null | undefined)[]): boolean {
+  const colors = new Set<OrbColor>();
+  for (const orb of orbs) {
+    if (!orb) {
+      return false;
+    }
+    if (!isRainbowOrb(orb)) {
+      colors.add(orb.color);
+    }
+  }
+  return colors.size <= 1;
+}
+
 export function cloneCell(cell: Cell): Cell {
   return {
     row: cell.row,
@@ -170,24 +204,25 @@ export function hasEmptyCells(board: Board): boolean {
   return board.cells.some((row) => row.some((cell) => !cell.obstacle && cell.orb === null));
 }
 
-function selectableColor(cell: Cell | null): OrbColor | null {
+function selectableOrb(cell: Cell | null): Orb | null {
   if (!isSelectableCell(cell) || !cell?.orb) {
     return null;
   }
-  return cell.orb.color;
+  return cell.orb;
 }
 
 export function hasValidMove(board: Board): boolean {
   for (let row = 0; row < board.rows; row += 1) {
     for (let col = 0; col < board.cols; col += 1) {
       const start = { row, col };
-      const color = selectableColor(getCell(board, start));
-      if (!color) {
+      const startOrb = selectableOrb(getCell(board, start));
+      if (!startOrb) {
         continue;
       }
 
       for (const second of getAdjacentCells(board, start)) {
-        if (selectableColor(getCell(board, second)) !== color) {
+        const secondOrb = selectableOrb(getCell(board, second));
+        if (!secondOrb || !pathSharesMatchColor([startOrb, secondOrb])) {
           continue;
         }
 
@@ -195,7 +230,8 @@ export function hasValidMove(board: Board): boolean {
           if (positionsEqual(third, start)) {
             continue;
           }
-          if (selectableColor(getCell(board, third)) === color) {
+          const thirdOrb = selectableOrb(getCell(board, third));
+          if (thirdOrb && pathSharesMatchColor([startOrb, secondOrb, thirdOrb])) {
             return true;
           }
         }

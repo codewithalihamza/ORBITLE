@@ -26,7 +26,15 @@ const RULES = [
   },
   {
     title: 'Chase stars and coins',
-    body: 'Spare moves raise your star rating. The first clear of a level awards its coin reward.',
+    body: 'Spare moves raise your star rating. The first clear of a level awards its coin reward. Each level also keeps a local high score.',
+  },
+  {
+    title: 'Spend boosters carefully',
+    body: 'Hammer removes one orb. Rainbow Orb matches any color. Extra Moves adds five moves. Each booster has a coin cost in the shop.',
+  },
+  {
+    title: 'Come back each day',
+    body: 'Claim a login gift from the home vault, then clear the daily puzzle for extra coins. Rewards use the device date and can be collected once per day.',
   },
 ];
 

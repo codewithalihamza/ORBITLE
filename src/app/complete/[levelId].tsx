@@ -82,7 +82,7 @@ export default function LevelCompleteScreen() {
           </GameText>
           <GameText variant="subtitle">Score {result?.score ?? bestScore}</GameText>
           <GameText variant="body" color={palette.textMuted}>
-            Best score {bestScore}
+            High score {bestScore}
             {result ? ` · ${result.movesRemaining} moves to spare` : ''}
           </GameText>
           <View style={styles.reward}>

@@ -3,6 +3,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 
 import { GameText } from '@/components/ui/game-text';
+import { playFeedback } from '@/services';
 import { useSettingsStore } from '@/store';
 import { gradients, motion, palette, radii, shadows, spacing } from '@/theme';
 
@@ -65,7 +66,10 @@ export function GameButton({
     <AnimatedPressable
       accessibilityRole="button"
       disabled={disabled}
-      onPress={onPress}
+      onPress={() => {
+        playFeedback('tap');
+        onPress();
+      }}
       onPressIn={() => {
         if (!reducedMotion) {
           scale.set(withSpring(motion.pressScale, motion.spring));

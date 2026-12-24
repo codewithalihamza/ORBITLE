@@ -10,10 +10,18 @@ type LevelTileProps = {
   unlocked: boolean;
   completed: boolean;
   stars: number;
+  highScore?: number;
   onPress: () => void;
 };
 
-export function LevelTile({ level, unlocked, completed, stars, onPress }: LevelTileProps) {
+export function LevelTile({
+  level,
+  unlocked,
+  completed,
+  stars,
+  highScore = 0,
+  onPress,
+}: LevelTileProps) {
   return (
     <Pressable
       accessibilityRole="button"
@@ -31,7 +39,9 @@ export function LevelTile({ level, unlocked, completed, stars, onPress }: LevelT
       <StarRow stars={stars} />
       <View style={styles.meta}>
         <GameText variant="caption" color={palette.textMuted} align="center">
-          {level.rows}×{level.cols} · {level.maxMoves} moves
+          {highScore > 0
+            ? `Best ${highScore}`
+            : `${level.rows}×${level.cols} · ${level.maxMoves} moves`}
         </GameText>
       </View>
     </Pressable>

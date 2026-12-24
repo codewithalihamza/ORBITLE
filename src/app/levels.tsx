@@ -19,6 +19,7 @@ export default function LevelsScreen() {
   const isLevelUnlocked = useProgressStore((state) => state.isLevelUnlocked);
   const isLevelCompleted = useProgressStore((state) => state.isLevelCompleted);
   const getStars = useProgressStore((state) => state.getStars);
+  const getScore = useProgressStore((state) => state.getScore);
   const completedCount = useProgressStore((state) => state.completedLevelIds.length);
 
   return (
@@ -64,6 +65,7 @@ export default function LevelsScreen() {
                   unlocked={hydrated && isLevelUnlocked(level.id)}
                   completed={hydrated && isLevelCompleted(level.id)}
                   stars={hydrated ? getStars(level.id) : 0}
+                  highScore={hydrated ? getScore(level.id) : 0}
                   onPress={() => router.push(`/play/${level.id}`)}
                 />
               ))}

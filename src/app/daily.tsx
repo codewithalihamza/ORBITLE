@@ -1,4 +1,5 @@
 import { useRouter } from 'expo-router';
+import { useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { AnimatedOrb } from '@/components/art/animated-orb';
@@ -10,6 +11,7 @@ import { Screen } from '@/components/ui/screen';
 import { getLevelById } from '@/game/data';
 import { DAILY_REWARD_COINS, getDailyLevelId, getLocalDateKey } from '@/game/daily';
 import { useStoresHydrated } from '@/game/hooks';
+import { playFeedback } from '@/services';
 import { useProgressStore } from '@/store';
 import { palette, spacing } from '@/theme';
 
@@ -17,19 +19,26 @@ export default function DailyChallengeScreen() {
   const router = useRouter();
   const hydrated = useStoresHydrated();
   const highestUnlocked = useProgressStore((state) => state.highestUnlocked);
-  const dailyClaimedDate = useProgressStore((state) => state.dailyClaimedDate);
-  const dailyAttemptedDate = useProgressStore((state) => state.dailyAttemptedDate);
-  const markDailyAttempted = useProgressStore((state) => state.markDailyAttempted);
-  const claimDailyReward = useProgressStore((state) => state.claimDailyReward);
+  const lastPuzzleClaimDate = useProgressStore((state) => state.lastPuzzleClaimDate);
+  const lastPuzzleCompleteDate = useProgressStore((state) => state.lastPuzzleCompleteDate);
+  const getDailyPuzzleStatus = useProgressStore((state) => state.getDailyPuzzleStatus);
+  const completeDailyPuzzle = useProgressStore((state) => state.completeDailyPuzzle);
+  const touchDailyClock = useProgressStore((state) => state.touchDailyClock);
   const today = getLocalDateKey();
   const levelId = getDailyLevelId(highestUnlocked, today);
   const level = getLevelById(levelId);
-  const claimed = dailyClaimedDate === today;
-  const attempted = dailyAttemptedDate === today;
+  const claimed = lastPuzzleClaimDate === today;
+  const completed = lastPuzzleCompleteDate === today;
+  const status = hydrated ? getDailyPuzzleStatus() : null;
+
+  useEffect(() => {
+    if (hydrated) {
+      touchDailyClock();
+    }
+  }, [hydrated, touchDailyClock]);
 
   const playDaily = () => {
-    markDailyAttempted();
-    router.push(`/play/${levelId}`);
+    router.push(`/play/${levelId}?mode=daily`);
   };
 
   return (
@@ -55,7 +64,8 @@ export default function DailyChallengeScreen() {
           Daily Challenge
         </GameText>
         <GameText variant="body" color={palette.textMuted} align="center">
-          One featured puzzle each day. Clear it, then collect the coin spark.
+          Clear today&apos;s featured puzzle to collect the daily coin reward. Login gifts are
+          claimed from the home vault.
         </GameText>
       </View>
 
@@ -66,7 +76,7 @@ export default function DailyChallengeScreen() {
         <GameText variant="subtitle">{level?.name ?? 'Unknown orbit'}</GameText>
         <GameText variant="body" color={palette.textMuted}>
           {level
-            ? `${level.rows}×${level.cols} · ${level.maxMoves} moves · ${level.rewardCoins} coins`
+            ? `${level.rows}×${level.cols} · ${level.maxMoves} moves · ${level.rewardCoins} first-clear coins`
             : 'The daily orbit is still forming.'}
         </GameText>
         <View style={styles.reward}>
@@ -75,6 +85,12 @@ export default function DailyChallengeScreen() {
             {claimed ? 'Reward collected' : `+${DAILY_REWARD_COINS} coins`}
           </GameText>
         </View>
+        {status?.reason === 'clockRollback' ? (
+          <GameText variant="caption" color={palette.coral}>
+            The device clock moved backwards, so today&apos;s reward is locked until the clock
+            catches up.
+          </GameText>
+        ) : null}
       </GameCard>
 
       <View style={styles.actions}>
@@ -86,12 +102,17 @@ export default function DailyChallengeScreen() {
         />
         <GameButton
           label={
-            claimed ? 'Come back tomorrow' : attempted ? 'Collect reward' : 'Play first to collect'
+            claimed
+              ? 'Come back tomorrow'
+              : completed
+                ? 'Collect reward'
+                : 'Clear the puzzle to collect'
           }
           variant="gold"
-          disabled={!hydrated || claimed || !attempted}
+          disabled={!hydrated || claimed || !completed || status?.reason === 'clockRollback'}
           onPress={() => {
-            claimDailyReward();
+            const result = completeDailyPuzzle();
+            playFeedback(result.allowed ? 'reward' : 'invalid');
           }}
         />
       </View>

@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 
-import { STORAGE_KEYS, zustandStorage } from '@/services';
+import { STORAGE_KEYS, zustandStorage } from '@/services/storage';
 
 type SettingsState = {
   soundEnabled: boolean;

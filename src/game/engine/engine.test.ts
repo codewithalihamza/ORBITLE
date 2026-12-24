@@ -17,7 +17,15 @@ import { DEFAULT_BOARD_COLS, DEFAULT_BOARD_ROWS, DEFAULT_ORB_COLORS } from './co
 import { checkGameOver, checkLevelCompletion } from './objectives';
 import { applyGravity, refillBoard, removeConnectedOrbs } from './resolve';
 import { calculateScore } from './score';
-import { applyMove, createDefaultLevel, createGameState, selectConnectionCell } from './session';
+import {
+  applyExtraMoves,
+  applyHammer,
+  applyMove,
+  applyRainbowOrb,
+  createDefaultLevel,
+  createGameState,
+  selectConnectionCell,
+} from './session';
 import type { Board, OrbColor } from '../types/engine';
 
 function colorsOf(board: Board): (OrbColor | null)[][] {
@@ -526,6 +534,95 @@ describe('obstacles, locks, and energy orbs', () => {
 
     assert.equal(result.accepted, true);
     assert.equal(result.scoreGained, 140);
+  });
+});
+
+describe('boosters', () => {
+  it('lets a rainbow orb join a chain of any color', () => {
+    const board = createBoardFromGrid([
+      ['cyan', 'pink', 'cyan'],
+      ['violet', 'orange', 'yellow'],
+      ['pink', 'violet', 'orange'],
+    ]);
+    const rainbow = board.cells[0]?.[1]?.orb;
+    assert.ok(rainbow);
+    if (!rainbow) {
+      return;
+    }
+    rainbow.special = 'rainbow';
+
+    const result = validateConnection(board, [
+      { row: 0, col: 0 },
+      { row: 0, col: 1 },
+      { row: 0, col: 2 },
+    ]);
+    assert.equal(result.valid, true);
+    assert.equal(result.color, 'cyan');
+  });
+
+  it('removes one orb with the hammer without spending a move', () => {
+    const board = createBoardFromGrid([
+      ['cyan', 'pink', 'violet'],
+      ['orange', 'yellow', 'cyan'],
+      ['pink', 'violet', 'orange'],
+    ]);
+    const state = {
+      ...createGameState(
+        createDefaultLevel({
+          rows: 3,
+          cols: 3,
+          moveLimit: 4,
+          seed: 3,
+          objectives: [{ id: 'clear', kind: 'clearOrbs', target: 1, progress: 0 }],
+        }),
+      ),
+      board,
+    };
+
+    const result = applyHammer(state, { row: 0, col: 0 });
+    assert.equal(result.accepted, true);
+    assert.equal(result.state.movesRemaining, 4);
+    assert.equal(result.state.objectives[0]?.progress, 1);
+    assert.equal(result.state.status, 'completed');
+  });
+
+  it('rejects hammer and rainbow targets that are locked or already wild', () => {
+    const board = createBoardFromGrid([
+      ['cyan', 'pink', 'violet'],
+      ['orange', 'yellow', 'cyan'],
+      ['pink', 'violet', 'orange'],
+    ]);
+    const locked = board.cells[1]?.[1];
+    assert.ok(locked);
+    if (!locked) {
+      return;
+    }
+    locked.locked = true;
+    locked.lockHits = 1;
+    const rainbow = board.cells[0]?.[0]?.orb;
+    assert.ok(rainbow);
+    if (rainbow) {
+      rainbow.special = 'rainbow';
+    }
+
+    const state = {
+      ...createGameState(createDefaultLevel({ rows: 3, cols: 3, moveLimit: 4, seed: 3 })),
+      board,
+    };
+
+    assert.equal(applyHammer(state, { row: 1, col: 1 }).reason, 'invalidTarget');
+    assert.equal(applyRainbowOrb(state, { row: 0, col: 0 }).reason, 'alreadyRainbow');
+  });
+
+  it('adds five moves only while the level is still playing', () => {
+    const playing = createGameState(createDefaultLevel({ moveLimit: 6, seed: 2 }));
+    const boosted = applyExtraMoves(playing);
+    assert.equal(boosted.accepted, true);
+    assert.equal(boosted.state.movesRemaining, 11);
+
+    const failed = applyExtraMoves({ ...playing, status: 'failed', movesRemaining: 0 });
+    assert.equal(failed.accepted, false);
+    assert.equal(failed.reason, 'levelOver');
   });
 });
 

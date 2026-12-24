@@ -88,6 +88,7 @@ export default function RootLayout() {
           <Stack.Screen name="settings" />
           <Stack.Screen name="how-to-play" />
           <Stack.Screen name="daily" />
+          <Stack.Screen name="shop" />
         </Stack>
       </ThemeProvider>
     </GestureHandlerRootView>
