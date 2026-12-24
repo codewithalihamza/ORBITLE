@@ -1,35 +1,65 @@
-import { Pressable, StyleSheet, type ViewStyle } from 'react-native';
+import { Pressable, StyleSheet, View, type ViewStyle } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 
 import { GameText } from '@/components/ui/game-text';
 import { useSettingsStore } from '@/store';
-import { palette, radii, spacing } from '@/theme';
+import { gradients, motion, palette, radii, shadows, spacing } from '@/theme';
 
-type GameButtonVariant = 'primary' | 'secondary' | 'ghost';
+type GameButtonVariant = 'primary' | 'secondary' | 'daily' | 'gold' | 'ghost';
+type GameButtonSize = 'sm' | 'md' | 'lg' | 'xl';
 
 type GameButtonProps = {
   label: string;
   onPress: () => void;
   variant?: GameButtonVariant;
+  size?: GameButtonSize;
   disabled?: boolean;
   style?: ViewStyle;
 };
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
+const SIZE_STYLES: Record<GameButtonSize, { minHeight: number; fontSize: number; lip: number }> = {
+  sm: { minHeight: 44, fontSize: 15, lip: 4 },
+  md: { minHeight: 54, fontSize: 17, lip: 5 },
+  lg: { minHeight: 64, fontSize: 20, lip: 6 },
+  xl: { minHeight: 76, fontSize: 24, lip: 7 },
+};
+
 export function GameButton({
   label,
   onPress,
   variant = 'primary',
+  size = 'md',
   disabled = false,
   style,
 }: GameButtonProps) {
   const reducedMotion = useSettingsStore((state) => state.reducedMotion);
   const scale = useSharedValue(1);
+  const sizing = SIZE_STYLES[size];
 
   const animatedStyle = useAnimatedStyle(() => ({
     transform: [{ scale: scale.value }],
   }));
+
+  const gradient =
+    variant === 'primary'
+      ? gradients.play
+      : variant === 'daily'
+        ? gradients.daily
+        : variant === 'gold'
+          ? gradients.gold
+          : null;
+  const lip =
+    variant === 'primary'
+      ? gradients.playLip
+      : variant === 'daily'
+        ? gradients.dailyLip
+        : variant === 'gold'
+          ? gradients.goldLip
+          : palette.nebula;
+  const labelColor = variant === 'primary' || variant === 'gold' ? palette.void : palette.text;
 
   return (
     <AnimatedPressable
@@ -38,43 +68,82 @@ export function GameButton({
       onPress={onPress}
       onPressIn={() => {
         if (!reducedMotion) {
-          scale.set(withSpring(0.97, { damping: 18, stiffness: 260 }));
+          scale.set(withSpring(motion.pressScale, motion.spring));
         }
       }}
       onPressOut={() => {
-        scale.set(withSpring(1, { damping: 16, stiffness: 220 }));
+        scale.set(withSpring(1, motion.spring));
       }}
       style={[
         styles.base,
-        variant === 'primary' && styles.primary,
-        variant === 'secondary' && styles.secondary,
-        variant === 'ghost' && styles.ghost,
+        variant === 'primary' && shadows.button,
+        variant === 'daily' && shadows.glow,
         disabled && styles.disabled,
         animatedStyle,
         style,
       ]}
     >
-      <GameText
-        variant="button"
-        color={variant === 'primary' ? palette.void : palette.text}
-        align="center"
+      <View
+        style={[
+          styles.lip,
+          {
+            backgroundColor: variant === 'ghost' ? 'transparent' : lip,
+            borderRadius: radii.pill,
+            paddingBottom: variant === 'ghost' ? 0 : sizing.lip,
+          },
+        ]}
       >
-        {label}
-      </GameText>
+        {gradient ? (
+          <LinearGradient
+            colors={[...gradient]}
+            start={{ x: 0.1, y: 0 }}
+            end={{ x: 0.9, y: 1 }}
+            style={[styles.face, { minHeight: sizing.minHeight, borderRadius: radii.pill }]}
+          >
+            <GameText
+              variant="button"
+              color={labelColor}
+              align="center"
+              style={{ fontSize: sizing.fontSize }}
+            >
+              {label}
+            </GameText>
+          </LinearGradient>
+        ) : (
+          <View
+            style={[
+              styles.face,
+              { minHeight: sizing.minHeight, borderRadius: radii.pill },
+              variant === 'secondary' && styles.secondary,
+              variant === 'ghost' && styles.ghost,
+            ]}
+          >
+            <GameText
+              variant="button"
+              color={labelColor}
+              align="center"
+              style={{ fontSize: sizing.fontSize }}
+            >
+              {label}
+            </GameText>
+          </View>
+        )}
+      </View>
     </AnimatedPressable>
   );
 }
 
 const styles = StyleSheet.create({
   base: {
-    minHeight: 54,
     borderRadius: radii.pill,
+  },
+  lip: {
+    overflow: 'hidden',
+  },
+  face: {
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: spacing.lg,
-  },
-  primary: {
-    backgroundColor: palette.cyan,
   },
   secondary: {
     backgroundColor: palette.cardRaised,

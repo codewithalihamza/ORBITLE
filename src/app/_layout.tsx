@@ -1,3 +1,8 @@
+import { Fredoka_600SemiBold } from '@expo-google-fonts/fredoka/600SemiBold';
+import { Fredoka_700Bold } from '@expo-google-fonts/fredoka/700Bold';
+import { Nunito_700Bold } from '@expo-google-fonts/nunito/700Bold';
+import { Nunito_800ExtraBold } from '@expo-google-fonts/nunito/800ExtraBold';
+import { useFonts } from 'expo-font';
 import { DarkTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
@@ -8,6 +13,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { useProgressStore, useSettingsStore } from '@/store';
 import { palette } from '@/theme';
 
+SplashScreen.preventAutoHideAsync();
 SplashScreen.setOptions({
   duration: 400,
   fade: true,
@@ -17,7 +23,7 @@ const navigationTheme = {
   ...DarkTheme,
   colors: {
     ...DarkTheme.colors,
-    background: palette.void,
+    background: palette.midnight,
     card: palette.deep,
     text: palette.text,
     border: palette.line,
@@ -26,6 +32,13 @@ const navigationTheme = {
 };
 
 export default function RootLayout() {
+  const [fontsLoaded, fontError] = useFonts({
+    Fredoka_600SemiBold,
+    Fredoka_700Bold,
+    Nunito_700Bold,
+    Nunito_800ExtraBold,
+  });
+
   useEffect(() => {
     const markSettings = () => useSettingsStore.getState().setHasHydrated(true);
     const markProgress = () => useProgressStore.getState().setHasHydrated(true);
@@ -46,6 +59,16 @@ export default function RootLayout() {
     };
   }, []);
 
+  useEffect(() => {
+    if (fontsLoaded || fontError) {
+      SplashScreen.hideAsync();
+    }
+  }, [fontError, fontsLoaded]);
+
+  if (!fontsLoaded && !fontError) {
+    return null;
+  }
+
   return (
     <GestureHandlerRootView style={styles.root}>
       <ThemeProvider value={navigationTheme}>
@@ -54,7 +77,7 @@ export default function RootLayout() {
           screenOptions={{
             headerShown: false,
             animation: 'fade',
-            contentStyle: { backgroundColor: palette.void },
+            contentStyle: { backgroundColor: palette.midnight },
           }}
         >
           <Stack.Screen name="index" />
@@ -62,6 +85,7 @@ export default function RootLayout() {
           <Stack.Screen name="play/[levelId]" />
           <Stack.Screen name="settings" />
           <Stack.Screen name="how-to-play" />
+          <Stack.Screen name="daily" />
         </Stack>
       </ThemeProvider>
     </GestureHandlerRootView>
@@ -71,6 +95,6 @@ export default function RootLayout() {
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-    backgroundColor: palette.void,
+    backgroundColor: palette.midnight,
   },
 });

@@ -1,35 +1,55 @@
+export const fonts = {
+  display: 'Fredoka_700Bold',
+  title: 'Fredoka_600SemiBold',
+  body: 'Nunito_700Bold',
+  bodyStrong: 'Nunito_800ExtraBold',
+  caption: 'Nunito_700Bold',
+} as const;
+
 export const typography = {
+  logo: {
+    fontFamily: fonts.display,
+    fontSize: 48,
+    lineHeight: 54,
+    letterSpacing: 3.2,
+  },
   display: {
+    fontFamily: fonts.display,
     fontSize: 42,
     lineHeight: 48,
-    fontWeight: '800' as const,
     letterSpacing: 1.4,
   },
   title: {
+    fontFamily: fonts.display,
     fontSize: 28,
     lineHeight: 34,
-    fontWeight: '800' as const,
   },
   subtitle: {
+    fontFamily: fonts.title,
     fontSize: 18,
     lineHeight: 24,
-    fontWeight: '700' as const,
   },
   body: {
+    fontFamily: fonts.body,
     fontSize: 16,
     lineHeight: 22,
-    fontWeight: '500' as const,
   },
   caption: {
+    fontFamily: fonts.caption,
     fontSize: 13,
     lineHeight: 18,
-    fontWeight: '600' as const,
     letterSpacing: 0.4,
   },
   button: {
-    fontSize: 17,
+    fontFamily: fonts.bodyStrong,
+    fontSize: 18,
     lineHeight: 22,
-    fontWeight: '800' as const,
-    letterSpacing: 0.6,
+    letterSpacing: 0.8,
+  },
+  hud: {
+    fontFamily: fonts.bodyStrong,
+    fontSize: 16,
+    lineHeight: 20,
+    letterSpacing: 0.3,
   },
 } as const;

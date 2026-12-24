@@ -2,9 +2,10 @@ import { useRouter } from 'expo-router';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { GameButton } from '@/components/ui/game-button';
+import { GameCard } from '@/components/ui/game-card';
 import { GameText } from '@/components/ui/game-text';
 import { Screen } from '@/components/ui/screen';
-import { palette, radii, spacing } from '@/theme';
+import { palette, spacing } from '@/theme';
 
 const RULES = [
   {
@@ -45,7 +46,7 @@ export default function HowToPlayScreen() {
 
       <ScrollView contentContainerStyle={styles.list} showsVerticalScrollIndicator={false}>
         {RULES.map((rule, index) => (
-          <View key={rule.title} style={styles.card}>
+          <GameCard key={rule.title}>
             <GameText variant="caption" color={palette.cyan}>
               0{index + 1}
             </GameText>
@@ -53,7 +54,7 @@ export default function HowToPlayScreen() {
             <GameText variant="body" color={palette.textMuted}>
               {rule.body}
             </GameText>
-          </View>
+          </GameCard>
         ))}
       </ScrollView>
     </Screen>
@@ -73,13 +74,5 @@ const styles = StyleSheet.create({
   list: {
     gap: spacing.sm,
     paddingBottom: spacing.xl,
-  },
-  card: {
-    backgroundColor: palette.card,
-    borderColor: palette.line,
-    borderWidth: 1,
-    borderRadius: radii.md,
-    padding: spacing.md,
-    gap: spacing.xs,
   },
 });

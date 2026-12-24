@@ -7,7 +7,7 @@
     "icon": "./assets/images/icon.png",
     "scheme": "orbitle",
     "userInterfaceStyle": "dark",
-    "backgroundColor": "#07061A",
+    "backgroundColor": "#0C0828",
     "ios": {
       "icon": "./assets/expo.icon",
       "supportsTablet": false
@@ -15,7 +15,7 @@
     "android": {
       "package": "com.orbitle.game",
       "adaptiveIcon": {
-        "backgroundColor": "#07061A",
+        "backgroundColor": "#0C0828",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
         "backgroundImage": "./assets/images/android-icon-background.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
@@ -32,7 +32,7 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#07061A",
+          "backgroundColor": "#0C0828",
           "image": "./assets/images/splash-icon.png",
           "imageWidth": 76
         }
