@@ -32,6 +32,7 @@ const navigationTheme = {
 };
 
 export default function RootLayout() {
+  const reducedMotion = useSettingsStore((state) => state.reducedMotion);
   const [fontsLoaded, fontError] = useFonts({
     Fredoka_600SemiBold,
     Fredoka_700Bold,
@@ -76,7 +77,8 @@ export default function RootLayout() {
         <Stack
           screenOptions={{
             headerShown: false,
-            animation: 'fade',
+            animation: reducedMotion ? 'fade' : 'slide_from_right',
+            animationDuration: reducedMotion ? 200 : 280,
             contentStyle: { backgroundColor: palette.midnight },
           }}
         >

@@ -4,6 +4,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { BoosterBar } from '@/components/game/booster-bar';
 import { PuzzleBoardCanvas } from '@/components/game/puzzle-board';
+import { MusicToggle } from '@/components/ui/music-toggle';
 import { GameButton } from '@/components/ui/game-button';
 import { GameCard } from '@/components/ui/game-card';
 import { GameText } from '@/components/ui/game-text';
@@ -11,7 +12,7 @@ import { HudChip } from '@/components/ui/hud-chip';
 import { Screen } from '@/components/ui/screen';
 import { BOOSTERS, isTargetingBooster, type BoosterId } from '@/game/boosters';
 import { objectiveLabel } from '@/game/data/puzzle-config';
-import { useBoardSize, useGameSession } from '@/game/hooks';
+import { useBoardSize, useGameSession, useGameplayAudio } from '@/game/hooks';
 import { starsForClear } from '@/game/progression';
 import { playFeedback } from '@/services';
 import { useProgressStore, usePuzzleStore, useSessionStore } from '@/store';
@@ -63,6 +64,7 @@ export default function PlayScreen() {
   const coins = useProgressStore((state) => state.coins);
   const dailyChallenge = useSessionStore((state) => state.isDailyChallenge);
   const recordedResult = useRef(false);
+  useGameplayAudio();
 
   useEffect(() => {
     recordedResult.current = false;
@@ -85,7 +87,7 @@ export default function PlayScreen() {
         completeDailyPuzzle();
       }
       recordedResult.current = true;
-      playFeedback('reward');
+      playFeedback('levelComplete');
       router.replace(`/complete/${level.id}`);
       return;
     }
@@ -97,7 +99,7 @@ export default function PlayScreen() {
         movesRemaining: gameState.movesRemaining,
       });
       recordedResult.current = true;
-      playFeedback('fail');
+      playFeedback('failure');
       router.replace(`/failed/${level.id}`);
     }
   }, [
@@ -172,15 +174,23 @@ export default function PlayScreen() {
   return (
     <Screen>
       <View style={styles.headerRow}>
-        <HudChip label="Level" value={level.id} />
-        <HudChip label="Score" value={String(gameState?.score ?? 0)} />
-        <GameButton
-          label="Pause"
-          variant="ghost"
-          size="sm"
-          style={styles.pauseButton}
-          onPress={() => setPaused(true)}
+        <HudChip label="Level" value={level.id} accessibilityLabel={`Level ${level.id}`} />
+        <HudChip
+          label="Score"
+          value={String(gameState?.score ?? 0)}
+          accessibilityLabel={`Score ${gameState?.score ?? 0}`}
         />
+        <View style={styles.headerActions}>
+          <MusicToggle compact />
+          <GameButton
+            label="Pause"
+            accessibilityLabel="Pause level"
+            variant="ghost"
+            size="sm"
+            style={styles.pauseButton}
+            onPress={() => setPaused(true)}
+          />
+        </View>
       </View>
 
       <GameCard style={styles.objectiveCard}>
@@ -240,7 +250,7 @@ export default function PlayScreen() {
       </View>
 
       {isPaused ? (
-        <View style={styles.overlay}>
+        <View style={styles.overlay} accessibilityViewIsModal importantForAccessibility="yes">
           <GameCard style={styles.modalCard}>
             <GameText variant="subtitle" align="center">
               Paused
@@ -248,7 +258,11 @@ export default function PlayScreen() {
             <GameText variant="body" color={palette.textMuted} align="center">
               Take a breath, then pick up the chain where you left off.
             </GameText>
-            <GameButton label="Resume" onPress={() => setPaused(false)} />
+            <GameButton
+              label="Resume"
+              accessibilityLabel="Resume level"
+              onPress={() => setPaused(false)}
+            />
             <GameButton label="Restart level" variant="secondary" onPress={() => resetPuzzle()} />
             <GameButton
               label="Level select"
@@ -269,6 +283,11 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: spacing.sm,
     marginBottom: spacing.sm,
+  },
+  headerActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
   },
   pauseButton: {
     minHeight: 48,

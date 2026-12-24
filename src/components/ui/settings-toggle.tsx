@@ -14,6 +14,8 @@ export function SettingsToggle({ label, description, value, onValueChange }: Set
   return (
     <Pressable
       accessibilityRole="switch"
+      accessibilityLabel={label}
+      accessibilityHint={description}
       accessibilityState={{ checked: value }}
       onPress={() => onValueChange(!value)}
       style={styles.row}

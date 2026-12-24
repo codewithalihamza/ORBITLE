@@ -1,7 +1,8 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
-import { CoinMark } from '@/components/art/coin-mark';
+import { CoinRewardAnimation } from '@/components/effects/coin-reward-animation';
+import { VictoryParticles } from '@/components/effects/victory-particles';
 import { GameButton } from '@/components/ui/game-button';
 import { GameCard } from '@/components/ui/game-card';
 import { GameText } from '@/components/ui/game-text';
@@ -9,11 +10,12 @@ import { Screen } from '@/components/ui/screen';
 import { StarRow } from '@/components/ui/star-row';
 import { getLevelById, getNextLevelId } from '@/game/data';
 import { objectiveSummary } from '@/game/progression';
-import { useProgressStore } from '@/store';
+import { useProgressStore, useSettingsStore } from '@/store';
 import { palette, spacing } from '@/theme';
 
 export default function LevelCompleteScreen() {
   const router = useRouter();
+  const reducedMotion = useSettingsStore((state) => state.reducedMotion);
   const { levelId } = useLocalSearchParams<{ levelId: string }>();
   const resolvedLevelId = Array.isArray(levelId) ? levelId[0] : levelId;
   const level = resolvedLevelId ? getLevelById(resolvedLevelId) : undefined;
@@ -31,6 +33,7 @@ export default function LevelCompleteScreen() {
       : null;
   const nextLevelId = resolvedLevelId ? getNextLevelId(resolvedLevelId) : undefined;
   const cleared = Boolean(result) || stars > 0;
+  const showCoinBurst = Boolean(result?.firstClear && result.coinsAwarded > 0);
 
   if (!level) {
     return (
@@ -68,6 +71,7 @@ export default function LevelCompleteScreen() {
 
   return (
     <Screen>
+      <VictoryParticles active={cleared} reducedMotion={reducedMotion} />
       <View style={styles.center}>
         <GameText variant="caption" color={palette.gold} align="center">
           LEVEL {level.id} CLEARED
@@ -85,16 +89,19 @@ export default function LevelCompleteScreen() {
             High score {bestScore}
             {result ? ` · ${result.movesRemaining} moves to spare` : ''}
           </GameText>
-          <View style={styles.reward}>
-            <CoinMark size={28} />
-            <GameText variant="hud" color={palette.yellow}>
-              {result?.firstClear
-                ? `+${result.coinsAwarded} coins`
-                : result
-                  ? 'Replay clear · coins already collected'
-                  : `${level.rewardCoins} coin reward already saved`}
-            </GameText>
-          </View>
+          {showCoinBurst ? (
+            <CoinRewardAnimation amount={result?.coinsAwarded ?? 0} active />
+          ) : (
+            <View accessibilityLabel="Coin reward already collected">
+              <GameText variant="hud" color={palette.yellow}>
+                {result?.firstClear
+                  ? `+${result.coinsAwarded} coins`
+                  : result
+                    ? 'Replay clear · coins already collected'
+                    : `${level.rewardCoins} coin reward already saved`}
+              </GameText>
+            </View>
+          )}
           <GameText variant="caption" color={palette.textMuted}>
             Wallet {coins} coins
           </GameText>
@@ -103,6 +110,7 @@ export default function LevelCompleteScreen() {
           <GameButton
             label="Next level"
             size="lg"
+            accessibilityLabel="Play next level"
             onPress={() => router.replace(`/play/${nextLevelId}`)}
           />
         ) : (
@@ -113,11 +121,13 @@ export default function LevelCompleteScreen() {
         <GameButton
           label="Replay"
           variant="secondary"
+          accessibilityLabel="Replay level"
           onPress={() => router.replace(`/play/${level.id}`)}
         />
         <GameButton
           label="Level select"
           variant="ghost"
+          accessibilityLabel="Open level select"
           onPress={() => router.replace('/levels')}
         />
       </View>
@@ -130,13 +140,9 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'center',
     gap: spacing.md,
+    zIndex: 1,
   },
   card: {
-    gap: spacing.sm,
-  },
-  reward: {
-    flexDirection: 'row',
-    alignItems: 'center',
     gap: spacing.sm,
   },
 });

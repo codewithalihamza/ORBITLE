@@ -17,6 +17,7 @@ type GameButtonProps = {
   size?: GameButtonSize;
   disabled?: boolean;
   style?: ViewStyle;
+  accessibilityLabel?: string;
 };
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
@@ -35,6 +36,7 @@ export function GameButton({
   size = 'md',
   disabled = false,
   style,
+  accessibilityLabel,
 }: GameButtonProps) {
   const reducedMotion = useSettingsStore((state) => state.reducedMotion);
   const scale = useSharedValue(1);
@@ -65,6 +67,7 @@ export function GameButton({
   return (
     <AnimatedPressable
       accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel ?? label}
       disabled={disabled}
       onPress={() => {
         playFeedback('tap');

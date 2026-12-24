@@ -10,9 +10,10 @@ type HudChipProps = {
   value: string;
   icon?: ReactNode;
   onPress?: () => void;
+  accessibilityLabel?: string;
 };
 
-export function HudChip({ label, value, icon, onPress }: HudChipProps) {
+export function HudChip({ label, value, icon, onPress, accessibilityLabel }: HudChipProps) {
   const body = (
     <LinearGradient
       colors={[...gradients.hud]}
@@ -31,11 +32,20 @@ export function HudChip({ label, value, icon, onPress }: HudChipProps) {
   );
 
   if (!onPress) {
-    return <View style={styles.wrap}>{body}</View>;
+    return (
+      <View style={styles.wrap} accessibilityLabel={accessibilityLabel ?? `${label} ${value}`}>
+        {body}
+      </View>
+    );
   }
 
   return (
-    <Pressable accessibilityRole="button" onPress={onPress} style={styles.wrap}>
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel ?? `${label} ${value}`}
+      onPress={onPress}
+      style={styles.wrap}
+    >
       {body}
     </Pressable>
   );

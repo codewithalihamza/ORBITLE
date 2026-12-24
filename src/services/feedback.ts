@@ -3,18 +3,35 @@ import * as Haptics from 'expo-haptics';
 
 import { useSettingsStore } from '@/store/settings-store';
 
-export type FeedbackCue = 'tap' | 'match' | 'booster' | 'reward' | 'fail' | 'invalid';
+export type FeedbackCue =
+  | 'orbSelect'
+  | 'connection'
+  | 'moveSuccess'
+  | 'combo'
+  | 'levelComplete'
+  | 'failure'
+  | 'tap'
+  | 'booster'
+  | 'reward'
+  | 'invalid';
 
-const SOUND_SOURCES: Record<Exclude<FeedbackCue, 'invalid'>, number> = {
+type SoundCue = Exclude<FeedbackCue, 'invalid'>;
+
+const SOUND_SOURCES: Record<SoundCue, number> = {
+  orbSelect: require('../../assets/audio/orb-select.wav'),
+  connection: require('../../assets/audio/connection.wav'),
+  moveSuccess: require('../../assets/audio/move-success.wav'),
+  combo: require('../../assets/audio/combo.wav'),
+  levelComplete: require('../../assets/audio/level-complete.wav'),
+  failure: require('../../assets/audio/failure.wav'),
   tap: require('../../assets/audio/tap.wav'),
-  match: require('../../assets/audio/match.wav'),
   booster: require('../../assets/audio/booster.wav'),
   reward: require('../../assets/audio/reward.wav'),
-  fail: require('../../assets/audio/fail.wav'),
 };
 
-const players = new Map<Exclude<FeedbackCue, 'invalid'>, AudioPlayer>();
+const players = new Map<SoundCue, AudioPlayer>();
 let audioReady = false;
+let lastConnectionSoundAt = 0;
 
 async function ensureAudio(): Promise<void> {
   if (audioReady) {
@@ -33,7 +50,7 @@ async function ensureAudio(): Promise<void> {
   }
 }
 
-function playerFor(cue: Exclude<FeedbackCue, 'invalid'>): AudioPlayer | null {
+function playerFor(cue: SoundCue): AudioPlayer | null {
   const existing = players.get(cue);
   if (existing) {
     return existing;
@@ -53,7 +70,15 @@ async function playSound(cue: FeedbackCue): Promise<void> {
     return;
   }
 
-  const soundCue = cue === 'invalid' ? 'fail' : cue;
+  if (cue === 'connection') {
+    const now = Date.now();
+    if (now - lastConnectionSoundAt < 70) {
+      return;
+    }
+    lastConnectionSoundAt = now;
+  }
+
+  const soundCue: SoundCue = cue === 'invalid' ? 'failure' : cue;
   await ensureAudio();
   const player = playerFor(soundCue);
   if (!player) {
@@ -74,16 +99,20 @@ async function playHaptic(cue: FeedbackCue): Promise<void> {
   }
 
   try {
-    if (cue === 'match' || cue === 'reward') {
+    if (cue === 'moveSuccess' || cue === 'reward' || cue === 'levelComplete') {
       await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       return;
     }
-    if (cue === 'fail' || cue === 'invalid') {
+    if (cue === 'failure' || cue === 'invalid') {
       await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
       return;
     }
-    if (cue === 'booster') {
+    if (cue === 'booster' || cue === 'combo') {
       await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+      return;
+    }
+    if (cue === 'connection') {
+      await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
       return;
     }
     await Haptics.selectionAsync();

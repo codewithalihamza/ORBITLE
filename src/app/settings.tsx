@@ -5,15 +5,18 @@ import { GameButton } from '@/components/ui/game-button';
 import { GameText } from '@/components/ui/game-text';
 import { Screen } from '@/components/ui/screen';
 import { SettingsToggle } from '@/components/ui/settings-toggle';
-import { useProgressStore, useSettingsStore } from '@/store';
+import { syncGameplayMusic } from '@/services';
+import { useProgressStore, usePuzzleStore, useSettingsStore } from '@/store';
 import { palette, spacing } from '@/theme';
 
 export default function SettingsScreen() {
   const router = useRouter();
   const soundEnabled = useSettingsStore((state) => state.soundEnabled);
+  const musicEnabled = useSettingsStore((state) => state.musicEnabled);
   const hapticsEnabled = useSettingsStore((state) => state.hapticsEnabled);
   const reducedMotion = useSettingsStore((state) => state.reducedMotion);
   const setSoundEnabled = useSettingsStore((state) => state.setSoundEnabled);
+  const setMusicEnabled = useSettingsStore((state) => state.setMusicEnabled);
   const setHapticsEnabled = useSettingsStore((state) => state.setHapticsEnabled);
   const setReducedMotion = useSettingsStore((state) => state.setReducedMotion);
   const resetProgress = useProgressStore((state) => state.resetProgress);
@@ -50,10 +53,22 @@ export default function SettingsScreen() {
 
       <View style={styles.list}>
         <SettingsToggle
-          label="Sound"
-          description="Play match, booster, reward, and fail effects."
+          label="Sound effects"
+          description="Orb taps, chains, combos, boosters, and results."
           value={soundEnabled}
-          onValueChange={setSoundEnabled}
+          onValueChange={(value) => {
+            setSoundEnabled(value);
+            void syncGameplayMusic(usePuzzleStore.getState().isPaused);
+          }}
+        />
+        <SettingsToggle
+          label="Background music"
+          description="Looping space ambience during gameplay."
+          value={musicEnabled}
+          onValueChange={(value) => {
+            setMusicEnabled(value);
+            void syncGameplayMusic(usePuzzleStore.getState().isPaused);
+          }}
         />
         <SettingsToggle
           label="Vibration"
@@ -63,7 +78,7 @@ export default function SettingsScreen() {
         />
         <SettingsToggle
           label="Reduced motion"
-          description="Tone down button motion and later board effects."
+          description="Shorter transitions, fewer particles, and calmer orb motion."
           value={reducedMotion}
           onValueChange={setReducedMotion}
         />

@@ -57,6 +57,7 @@ export default function LevelFailedScreen() {
         <GameButton
           label="Try again"
           size="lg"
+          accessibilityLabel="Try level again"
           onPress={() => router.replace(`/play/${level.id}`)}
         />
         <GameButton

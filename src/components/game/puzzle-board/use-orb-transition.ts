@@ -88,7 +88,7 @@ export function useOrbTransition(board: Board, layout: GridLayout, reducedMotion
 
   useEffect(() => {
     syncStatic();
-  }, [syncStatic]);
+  }, [layout, reducedMotion, syncStatic]);
 
   useEffect(() => {
     if (reducedMotion) {
