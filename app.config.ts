@@ -24,6 +24,18 @@ const plugins: ExpoConfig['plugins'] = [
       enableBackgroundRecording: false,
     },
   ],
+  [
+    'expo-build-properties',
+    {
+      android: {
+        // Keep release builds within the memory available on EAS workers.
+        enableMinifyInReleaseBuilds: false,
+        // Play Store devices use ARM; excluding emulator ABIs avoids a second
+        // native/CMake build during the production bundle task.
+        buildArchs: ['armeabi-v7a', 'arm64-v8a'],
+      },
+    },
+  ],
 ];
 
 if (adsEnabled) {
