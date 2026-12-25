@@ -1,5 +1,5 @@
 import { areAdsEnabled } from '@/config/runtime-flags';
-import admobConfig from '@/config/admob.json';
+import admobConfig from '@/config/admob';
 
 import type {
   AdsRuntimeSnapshot,
@@ -20,6 +20,21 @@ const disabledSnapshot: AdsRuntimeSnapshot = {
 
 type NativeAdsSdk = typeof import('./ads-sdk.native');
 
+function isNativeAdsSdk(value: Partial<NativeAdsSdk> | null | undefined): value is NativeAdsSdk {
+  return (
+    typeof value?.initializeAds === 'function' &&
+    typeof value.subscribeAdsRuntime === 'function' &&
+    typeof value.getAdsRuntimeSnapshot === 'function' &&
+    typeof value.isRewardedAdReady === 'function' &&
+    typeof value.preloadRewardedAd === 'function' &&
+    typeof value.preloadInterstitialAd === 'function' &&
+    typeof value.showAppOpenAdAtLaunch === 'function' &&
+    typeof value.rewardedExtraMovesAmount === 'function' &&
+    typeof value.showRewardedAd === 'function' &&
+    typeof value.maybeShowInterstitial === 'function'
+  );
+}
+
 let sdkPromise: Promise<NativeAdsSdk | null> | null = null;
 let sdkModule: NativeAdsSdk | null = null;
 
@@ -33,6 +48,9 @@ async function loadAdsSdk(): Promise<NativeAdsSdk | null> {
   if (!sdkPromise) {
     sdkPromise = import('./ads-sdk.native')
       .then((module) => {
+        if (!isNativeAdsSdk(module)) {
+          return null;
+        }
         sdkModule = module;
         return module;
       })

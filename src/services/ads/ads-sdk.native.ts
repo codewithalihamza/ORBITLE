@@ -13,7 +13,7 @@ import {
   getInterstitialAdUnitId,
   getRewardedAdUnitId,
 } from '@/config/ad-units';
-import admobConfig from '@/config/admob.json';
+import admobConfig from '@/config/admob';
 
 import { logAdEvent } from './analytics';
 import { canShowInterstitialNow, markInterstitialShown } from './frequency';

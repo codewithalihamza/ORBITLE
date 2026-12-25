@@ -1,6 +1,6 @@
 import { Platform } from 'react-native';
 
-import admobConfig from './admob.json';
+import admobConfig from './admob';
 
 type AdFormat = keyof typeof admobConfig.androidUnitIds;
 

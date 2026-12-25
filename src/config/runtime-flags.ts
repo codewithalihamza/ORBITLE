@@ -11,7 +11,10 @@ function extra(): RuntimeExtra {
 }
 
 export function areAdsEnabled(): boolean {
-  return extra().ads?.enabled === true;
+  // Google Mobile Ads is a compiled native module. Only an EAS standalone
+  // binary is guaranteed to contain it; Expo Go and generic dev clients may
+  // run this JavaScript bundle without RNGoogleMobileAdsModule.
+  return extra().ads?.enabled === true && Constants.executionEnvironment === 'standalone';
 }
 
 export function isFirebaseNativeEnabled(): boolean {

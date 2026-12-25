@@ -4,7 +4,7 @@ import type {
   RewardedOfferKind,
   ShowRewardedResult,
 } from './types';
-import admobConfig from '@/config/admob.json';
+import admobConfig from '@/config/admob';
 
 export const ADS_NATIVE_SUPPORTED = false;
 

@@ -1,7 +1,7 @@
 import { creditCoins } from '@/game/economy';
 import { reviveFailedAttempt } from '@/game/engine/session';
 import type { GameState } from '@/game/types';
-import admobConfig from '@/config/admob.json';
+import admobConfig from '@/config/admob';
 
 import type { RewardedOfferKind, ShowRewardedResult } from './types';
 

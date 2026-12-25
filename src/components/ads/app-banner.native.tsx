@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 
-import admobConfig from '@/config/admob.json';
+import admobConfig from '@/config/admob';
 import { getBannerAdUnitId } from '@/config/ad-units';
 import { getAdsRuntimeSnapshot, subscribeAdsRuntime } from '@/services/ads';
 

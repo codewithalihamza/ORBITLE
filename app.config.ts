@@ -7,6 +7,7 @@ const adsEnabled = admobConfig.enabled;
 const plugins: ExpoConfig['plugins'] = [
   'expo-router',
   'expo-dev-client',
+  './plugins/withLowMemoryGradle',
   [
     'expo-splash-screen',
     {
@@ -30,9 +31,10 @@ const plugins: ExpoConfig['plugins'] = [
       android: {
         // Keep release builds within the memory available on EAS workers.
         enableMinifyInReleaseBuilds: false,
-        // Play Store devices use ARM; excluding emulator ABIs avoids a second
-        // native/CMake build during the production bundle task.
-        buildArchs: ['armeabi-v7a', 'arm64-v8a'],
+        // The production artifact targets current Play Store devices. Skia,
+        // Reanimated, and Expo modules otherwise compile the whole native
+        // CMake graph once per ABI, which can exhaust the EAS worker.
+        buildArchs: ['arm64-v8a'],
       },
     },
   ],
