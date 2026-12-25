@@ -1,13 +1,19 @@
 import {
   AdEventType,
   AdsConsent,
+  AppOpenAd,
   InterstitialAd,
   RewardedAd,
   RewardedAdEventType,
   MobileAds,
 } from 'react-native-google-mobile-ads';
 
-import { getInterstitialAdUnitId, getRewardedAdUnitId } from '@/config/ad-units';
+import {
+  getAppOpenAdUnitId,
+  getInterstitialAdUnitId,
+  getRewardedAdUnitId,
+} from '@/config/ad-units';
+import admobConfig from '@/config/admob.json';
 
 import { logAdEvent } from './analytics';
 import { canShowInterstitialNow, markInterstitialShown } from './frequency';
@@ -21,8 +27,8 @@ import type {
 
 export const ADS_NATIVE_SUPPORTED = true;
 
-const REWARDED_EXTRA_MOVES = 5;
-export const REWARDED_BONUS_COINS = 25;
+const REWARDED_EXTRA_MOVES = admobConfig.extraMoves;
+export const REWARDED_BONUS_COINS = admobConfig.reward.amount;
 
 let consentReady = false;
 let initialized = false;
@@ -33,9 +39,13 @@ let interstitialStatus: AdLoadStatus = 'idle';
 
 let rewardedAd: RewardedAd | null = null;
 let interstitialAd: InterstitialAd | null = null;
+let appOpenAd: AppOpenAd | null = null;
 
 let rewardedLoaded = false;
 let interstitialLoaded = false;
+let appOpenLoaded = false;
+let appOpenRequested = false;
+let appOpenShown = false;
 
 let pendingRewardKind: RewardedOfferKind | null = null;
 let pendingRewardResolve: ((result: ShowRewardedResult) => void) | null = null;
@@ -166,6 +176,50 @@ function ensureInterstitialAd(): InterstitialAd {
   return ad;
 }
 
+function showLoadedAppOpenAd(): void {
+  if (!appOpenRequested || appOpenShown || !appOpenLoaded || !appOpenAd) {
+    return;
+  }
+
+  appOpenRequested = false;
+  appOpenShown = true;
+  appOpenLoaded = false;
+  logAdEvent('app_open_show');
+  void appOpenAd.show().catch((error) => {
+    appOpenShown = false;
+    logAdEvent('app_open_error', { phase: 'show', message: String(error) });
+  });
+}
+
+function ensureAppOpenAd(): AppOpenAd {
+  if (appOpenAd) {
+    return appOpenAd;
+  }
+
+  const ad = AppOpenAd.createForAdRequest(getAppOpenAdUnitId());
+  ad.addAdEventListener(AdEventType.LOADED, () => {
+    appOpenLoaded = true;
+    logAdEvent('app_open_ready');
+    showLoadedAppOpenAd();
+  });
+  ad.addAdEventListener(AdEventType.ERROR, (error) => {
+    appOpenLoaded = false;
+    appOpenRequested = false;
+    logAdEvent('app_open_error', {
+      phase: 'load',
+      code: String(error.code),
+      message: error.message,
+    });
+  });
+  ad.addAdEventListener(AdEventType.CLOSED, () => {
+    appOpenLoaded = false;
+    logAdEvent('app_open_closed');
+  });
+
+  appOpenAd = ad;
+  return ad;
+}
+
 async function gatherConsent(): Promise<boolean> {
   try {
     logAdEvent('consent_request');
@@ -264,6 +318,25 @@ export async function preloadInterstitialAd(): Promise<void> {
   } catch (error) {
     setInterstitialStatus('error');
     logAdEvent('interstitial_error', { phase: 'load', message: String(error) });
+  }
+}
+
+export async function showAppOpenAdAtLaunch(): Promise<void> {
+  if (!consentReady || !initialized || appOpenShown) {
+    return;
+  }
+  appOpenRequested = true;
+  if (appOpenLoaded) {
+    showLoadedAppOpenAd();
+    return;
+  }
+
+  logAdEvent('app_open_load');
+  try {
+    ensureAppOpenAd().load();
+  } catch (error) {
+    appOpenRequested = false;
+    logAdEvent('app_open_error', { phase: 'load', message: String(error) });
   }
 }
 

@@ -12,14 +12,13 @@ export {
   getAdsRuntimeSnapshot,
   initializeAds,
   isRewardedAdReady,
-  markAppLaunchForAds,
   maybeShowInterstitial,
   preloadInterstitialAd,
   preloadRewardedAd,
-  recordLevelCompletedForAds,
   requestRewardedOffer,
   rewardedExtraMovesAmount,
   subscribeAdsRuntime,
+  showAppOpenAdAtLaunch,
 } from './ads';
 export { STORAGE_KEYS, clearPersistedGameData, zustandStorage } from './storage';
 export {

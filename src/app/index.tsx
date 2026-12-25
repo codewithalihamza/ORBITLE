@@ -171,7 +171,9 @@ export default function HomeScreen() {
               label={hydrated ? 'Play' : 'Loading…'}
               size={veryCompact ? 'lg' : 'xl'}
               disabled={!hydrated}
-              onPress={() => router.push(`/play/${continueLevelId}`)}
+              onPress={() => {
+                router.push(`/play/${continueLevelId}`);
+              }}
             />
             <GameButton
               label={

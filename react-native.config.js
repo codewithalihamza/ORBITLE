@@ -1,4 +1,4 @@
-const adsEnabled = process.env.EXPO_PUBLIC_ADS_ENABLED === 'true';
+const adsEnabled = require('./src/config/admob.json').enabled;
 const firebaseEnabled = process.env.EXPO_PUBLIC_FIREBASE_ENABLED === 'true';
 
 module.exports = {

@@ -3,17 +3,9 @@ import path from 'node:path';
 
 import type { ConfigContext, ExpoConfig } from 'expo/config';
 
-/** Google-published AdMob **app** IDs for development only. */
-const GOOGLE_TEST_APP_IDS = {
-  android: 'ca-app-pub-3940256099942544~3347511713',
-  ios: 'ca-app-pub-3940256099942544~1458002511',
-} as const;
+import admobConfig from './src/config/admob.json';
 
-const adsEnabled = process.env.EXPO_PUBLIC_ADS_ENABLED === 'true';
-const admobUnitMode = process.env.EXPO_PUBLIC_ADMOB_UNIT_MODE ?? 'test';
-const androidAppId =
-  process.env.EXPO_PUBLIC_ADMOB_ANDROID_APP_ID?.trim() || GOOGLE_TEST_APP_IDS.android;
-const iosAppId = process.env.EXPO_PUBLIC_ADMOB_IOS_APP_ID?.trim() || GOOGLE_TEST_APP_IDS.ios;
+const adsEnabled = admobConfig.enabled;
 
 const googleServicesAndroid = path.resolve(__dirname, 'google-services.json');
 const googleServicesIos = path.resolve(__dirname, 'GoogleService-Info.plist');
@@ -47,8 +39,8 @@ if (adsEnabled) {
   plugins.push([
     'react-native-google-mobile-ads',
     {
-      androidAppId,
-      iosAppId,
+      androidAppId: admobConfig.appIds.android,
+      iosAppId: admobConfig.appIds.ios,
     },
   ]);
 }
@@ -100,12 +92,9 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       enabled: firebaseEnabled,
     },
     admob: {
-      unitMode: admobUnitMode,
-      androidAppId: adsEnabled ? androidAppId : '',
-      iosAppId: adsEnabled ? iosAppId : '',
-      rewardedUnitId: process.env.EXPO_PUBLIC_ADMOB_REWARDED_UNIT_ID ?? '',
-      interstitialUnitId: process.env.EXPO_PUBLIC_ADMOB_INTERSTITIAL_UNIT_ID ?? '',
-      bannerUnitId: process.env.EXPO_PUBLIC_ADMOB_BANNER_UNIT_ID ?? '',
+      androidAppId: adsEnabled ? admobConfig.appIds.android : '',
+      iosAppId: adsEnabled ? admobConfig.appIds.ios : '',
+      unitIds: admobConfig.androidUnitIds,
     },
   },
 });

@@ -2,17 +2,17 @@
 
 Date: 24 December 2026  
 App: ORBITLE 1.0.0  
-Target: first Google Play build, with AdMob optional until a later EAS rebuild
+Target: Google Play build with AdMob configured in the app constants
 
 ## Verdict
 
-**Ready for a first Play Store build without ads**, provided the remaining device-only checks in this report are signed off on a physical Android phone.
+**Ready for a Play Store build with Android AdMob placements configured**, provided the remaining device-only checks in this report are signed off on a physical Android phone.
 
-The campaign, wallet, daily rewards, save/restore path, and offline play do not depend on AdMob. Ads stay disabled unless `EXPO_PUBLIC_ADS_ENABLED=true` is set for an EAS build.
+The campaign, wallet, daily rewards, and save/restore path do not depend on AdMob. Android ad IDs and reward settings are centralized in `src/config/admob.json`; development builds request Google's test units and Android release builds use the ORBITLE units.
 
 Critical and high-priority issues found in this pass were fixed before this report:
 
-- AdMob is no longer mandatory. The native plugin, autolinking, consent flow, and rewarded buttons stay off until ads are explicitly enabled.
+- AdMob's native plugin and autolinking use the app ID from `src/config/admob.json`.
 - Corrupt saves can no longer unlock the whole campaign or restore a negative wallet.
 - An in-progress board is persisted and restored after a force close.
 - Play waits for saved progress before deciding that a level is locked.
@@ -42,28 +42,17 @@ Run with `npm test`. Coverage added or confirmed for:
 
 64 tests passed in the latest local run.
 
-### Ads are optional
+### AdMob configuration
 
-Default Play Store / local config:
+The app constants configure:
 
-- `EXPO_PUBLIC_ADS_ENABLED` is unset or `false`
-- `react-native-google-mobile-ads` is not applied as a config plugin
-- Native autolinking for AdMob is disabled in `react-native.config.js`
-- Rewarded and interstitial calls resolve as unavailable
-- The fail screen keeps **Try again** and **Level select**
+- Android app ID and app-open, banner, interstitial, and rewarded unit IDs
+- A 1000 `Reward` rewarded-ad amount, granted as 1000 in-game coins for the coin offer
+- Google test ad unit IDs for development and iOS
+- Anchored adaptive banner placement at the bottom of the app
+- Interstitial placement after level completion and optional rewarded ads on the level-failed screen
 
-To add ads later with EAS:
-
-1. Create AdMob apps and units.
-2. Set EAS secrets:
-   - `EXPO_PUBLIC_ADS_ENABLED=true`
-   - `EXPO_PUBLIC_ADMOB_ANDROID_APP_ID`
-   - `EXPO_PUBLIC_ADMOB_IOS_APP_ID`
-   - `EXPO_PUBLIC_ADMOB_UNIT_MODE=production` for the store binary
-   - Production rewarded and interstitial unit IDs
-3. Rebuild the native app with EAS. An OTA update cannot add the AdMob native module.
-
-Until that rebuild, do not set production ad IDs. The first store build should keep ads off.
+Changing native AdMob configuration requires a new EAS build; an OTA update cannot add the native module.
 
 ### Firebase Analytics
 
@@ -103,7 +92,7 @@ These metrics are available from Firebase Analytics plus Play Console after Fire
 | Crashes | Play Console Android vitals; in-app error boundary for JS render failures |
 | App performance | Play Console Android vitals (slow start, frozen frames, ANRs) |
 
-Rewarded opt-in will stay at zero on the first store build because ads are off. That is expected.
+Rewarded opt-in is measured through `rewarded_ad_completed` / `rewarded_ad_offered`.
 
 ## Scenario results
 
@@ -123,7 +112,7 @@ Web playthrough on 24 December 2026:
 | Android low-memory devices | Code ready, Device QA | Home decorative orbs are skipped when `Device.totalMemory` is under 3 GB. Confirm on a 2–3 GB phone. |
 | Different screen sizes | Web 360×640 pass, Device QA | Board size now reserves HUD space; play header wraps. Pause overlay stayed usable on a 360×640 viewport. Confirm on a physical small phone and a tall phone. |
 | Backgrounding and resuming | Code ready, Device QA | Gameplay pauses and music stops when the app leaves the foreground. Resume uses the pause overlay. |
-| Internet unavailable | Pass by design | Campaign, shop, daily rewards, and saves are local. Ads are off by default, so offline launch does not wait on AdMob. |
+| Internet unavailable | Pass by design | Campaign, shop, daily rewards, and saves are local. If an ad request has no network, gameplay continues without the ad. |
 | Ads unavailable | Pass | Fail screen hides rewarded buttons and retry still works. Reward callbacks refuse dismissed, unavailable, and duplicate claims. |
 | App force close and restore | Pass in unit tests, Device QA | Progress, coins, daily flags, and an in-progress board serialize and restore. Confirm by killing the app mid-level. |
 | Long gameplay sessions | Pass in unit tests | 40-move engine session kept a filled board, rising score, and stable move counts. Device QA should play 20+ minutes and watch memory. |

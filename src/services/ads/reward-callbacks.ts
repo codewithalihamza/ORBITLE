@@ -1,11 +1,12 @@
 import { creditCoins } from '@/game/economy';
 import { reviveFailedAttempt } from '@/game/engine/session';
 import type { GameState } from '@/game/types';
+import admobConfig from '@/config/admob.json';
 
 import type { RewardedOfferKind, ShowRewardedResult } from './types';
 
-export const REWARDED_BONUS_COINS = 25;
-export const REWARDED_EXTRA_MOVES = 5;
+export const REWARDED_BONUS_COINS = admobConfig.reward.amount;
+export const REWARDED_EXTRA_MOVES = admobConfig.extraMoves;
 
 export type FailedRewardAttempt = {
   levelId: string;

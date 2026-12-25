@@ -1,6 +1,6 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { BoosterBar } from '@/components/game/booster-bar';
 import { PuzzleBoardCanvas } from '@/components/game/puzzle-board';
@@ -14,10 +14,11 @@ import { BOOSTERS, isTargetingBooster, type BoosterId } from '@/game/boosters';
 import { objectiveLabel } from '@/game/data/puzzle-config';
 import { cloneGameState } from '@/game/engine/session';
 import { useBoardSize, useGameSession, useGameplayAudio, useStoresHydrated } from '@/game/hooks';
-import { playFeedback, recordLevelCompletedForAds } from '@/services';
+import { maybeShowInterstitial, playFeedback } from '@/services';
 import { trackLevelCompleted, trackLevelFailed } from '@/services/analytics';
 import { starsForClear } from '@/game/progression';
 import { useProgressStore, usePuzzleStore, useSelectionStore, useSessionStore } from '@/store';
+import { usePressGuard } from '@/hooks/use-press-guard';
 import { palette, radii, spacing } from '@/theme';
 
 function invalidCopy(reason: string | null): string | null {
@@ -73,6 +74,7 @@ export default function PlayScreen() {
   const dailyChallenge = useSessionStore((state) => state.isDailyChallenge);
   const captureFailedAttempt = useSessionStore((state) => state.captureFailedAttempt);
   const recordedResult = useRef(false);
+  const pauseGame = usePressGuard(() => setPaused(true));
   useGameplayAudio();
 
   useEffect(() => {
@@ -92,7 +94,6 @@ export default function PlayScreen() {
         score: gameState.score,
         movesRemaining: gameState.movesRemaining,
       });
-      recordLevelCompletedForAds();
       if (dailyChallenge) {
         completeDailyPuzzle();
       }
@@ -104,7 +105,8 @@ export default function PlayScreen() {
       });
       playFeedback('levelComplete');
       endPuzzle();
-      router.replace(`/complete/${level.id}`);
+      const completeRoute = () => router.replace(`/complete/${level.id}`);
+      void maybeShowInterstitial('level_complete').then(completeRoute, completeRoute);
       return;
     }
 
@@ -222,16 +224,19 @@ export default function PlayScreen() {
           value={String(gameState?.score ?? 0)}
           accessibilityLabel={`Score ${gameState?.score ?? 0}`}
         />
+      </View>
+      <View style={styles.controlRow}>
         <View style={styles.headerActions}>
-          <MusicToggle compact />
-          <GameButton
-            label="Pause"
+          <Pressable
+            accessibilityRole="button"
             accessibilityLabel="Pause level"
-            variant="ghost"
-            size="sm"
-            style={styles.pauseButton}
-            onPress={() => setPaused(true)}
-          />
+            onPress={pauseGame}
+            style={styles.pauseControl}
+          >
+            <View style={styles.pauseBar} />
+            <View style={styles.pauseBar} />
+          </Pressable>
+          <MusicToggle compact />
         </View>
       </View>
 
@@ -348,9 +353,14 @@ const styles = StyleSheet.create({
   headerRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
+    justifyContent: 'flex-start',
     flexWrap: 'wrap',
     gap: spacing.sm,
+    marginBottom: spacing.xs,
+  },
+  controlRow: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
     marginBottom: spacing.xs,
   },
   headerActions: {
@@ -358,9 +368,23 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing.xs,
   },
-  pauseButton: {
-    minHeight: 48,
-    paddingHorizontal: spacing.sm,
+  pauseControl: {
+    width: 40,
+    height: 40,
+    borderRadius: radii.pill,
+    borderWidth: 1,
+    borderColor: palette.line,
+    backgroundColor: palette.card,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
+  },
+  pauseBar: {
+    width: 4,
+    height: 16,
+    borderRadius: radii.pill,
+    backgroundColor: palette.cyan,
   },
   objectiveCard: {
     marginBottom: spacing.sm,

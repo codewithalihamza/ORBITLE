@@ -4,10 +4,11 @@ import type {
   RewardedOfferKind,
   ShowRewardedResult,
 } from './types';
+import admobConfig from '@/config/admob.json';
 
 export const ADS_NATIVE_SUPPORTED = false;
 
-export const REWARDED_BONUS_COINS = 25;
+export const REWARDED_BONUS_COINS = admobConfig.reward.amount;
 
 const snapshot: AdsRuntimeSnapshot = {
   nativeSupported: false,
@@ -35,6 +36,8 @@ export async function initializeAds(): Promise<void> {}
 export async function preloadRewardedAd(): Promise<void> {}
 
 export async function preloadInterstitialAd(): Promise<void> {}
+
+export async function showAppOpenAdAtLaunch(): Promise<void> {}
 
 export function rewardedExtraMovesAmount(): number {
   return 5;

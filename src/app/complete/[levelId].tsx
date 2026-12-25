@@ -1,4 +1,4 @@
-import { type Href, useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { CoinRewardAnimation } from '@/components/effects/coin-reward-animation';
@@ -10,7 +10,6 @@ import { Screen } from '@/components/ui/screen';
 import { StarRow } from '@/components/ui/star-row';
 import { getLevelById, getNextLevelId } from '@/game/data';
 import { objectiveSummary } from '@/game/progression';
-import { maybeShowInterstitial } from '@/services';
 import { useProgressStore, useSettingsStore } from '@/store';
 import { palette, spacing } from '@/theme';
 
@@ -35,11 +34,6 @@ export default function LevelCompleteScreen() {
   const nextLevelId = resolvedLevelId ? getNextLevelId(resolvedLevelId) : undefined;
   const cleared = Boolean(result) || stars > 0;
   const showCoinBurst = Boolean(result?.firstClear && result.coinsAwarded > 0);
-
-  const leaveWithOptionalInterstitial = async (href: Href) => {
-    await maybeShowInterstitial('level_complete');
-    router.replace(href);
-  };
 
   if (!level) {
     return (
@@ -118,7 +112,7 @@ export default function LevelCompleteScreen() {
               label="Next level"
               size="lg"
               accessibilityLabel="Play next level"
-              onPress={() => void leaveWithOptionalInterstitial(`/play/${nextLevelId}`)}
+              onPress={() => router.replace(`/play/${nextLevelId}`)}
             />
           ) : (
             <GameText variant="body" color={palette.cyan} align="center">
@@ -129,13 +123,13 @@ export default function LevelCompleteScreen() {
             label="Replay"
             variant="secondary"
             accessibilityLabel="Replay level"
-            onPress={() => void leaveWithOptionalInterstitial(`/play/${level.id}`)}
+            onPress={() => router.replace(`/play/${level.id}`)}
           />
           <GameButton
             label="Level select"
             variant="ghost"
             accessibilityLabel="Open level select"
-            onPress={() => void leaveWithOptionalInterstitial('/levels')}
+            onPress={() => router.replace('/levels')}
           />
         </View>
       </ScrollView>

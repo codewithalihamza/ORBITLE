@@ -1,4 +1,5 @@
 import { areAdsEnabled } from '@/config/runtime-flags';
+import admobConfig from '@/config/admob.json';
 
 import type {
   AdsRuntimeSnapshot,
@@ -7,7 +8,7 @@ import type {
   ShowRewardedResult,
 } from './types';
 
-export const REWARDED_BONUS_COINS = 25;
+export const REWARDED_BONUS_COINS = admobConfig.reward.amount;
 
 const disabledSnapshot: AdsRuntimeSnapshot = {
   nativeSupported: false,
@@ -91,6 +92,11 @@ export async function preloadRewardedAd(): Promise<void> {
 export async function preloadInterstitialAd(): Promise<void> {
   const sdk = await loadAdsSdk();
   await sdk?.preloadInterstitialAd();
+}
+
+export async function showAppOpenAdAtLaunch(): Promise<void> {
+  const sdk = await loadAdsSdk();
+  await sdk?.showAppOpenAdAtLaunch();
 }
 
 export function rewardedExtraMovesAmount(): number {

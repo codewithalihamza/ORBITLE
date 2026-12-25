@@ -10,6 +10,7 @@ import { useEffect } from 'react';
 import { StyleSheet } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
+import { AppBanner } from '../components/ads/app-banner';
 import { AppErrorBoundary } from '@/components/ui/error-boundary';
 import { useAdsBootstrap } from '@/game/hooks/use-ads-bootstrap';
 import { useAnalyticsBootstrap } from '@/game/hooks/use-analytics-bootstrap';
@@ -100,6 +101,7 @@ export default function RootLayout() {
             <Stack.Screen name="daily" />
             <Stack.Screen name="shop" />
           </Stack>
+          <AppBanner />
         </ThemeProvider>
       </AppErrorBoundary>
     </GestureHandlerRootView>
