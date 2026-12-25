@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { Alert, StyleSheet, View } from 'react-native';
+import { Alert, ScrollView, StyleSheet, View } from 'react-native';
 
 import { GameButton } from '@/components/ui/game-button';
 import { GameText } from '@/components/ui/game-text';
@@ -39,60 +39,66 @@ export default function SettingsScreen() {
 
   return (
     <Screen>
-      <View style={styles.header}>
-        <GameButton
-          label="Back"
-          variant="ghost"
-          style={styles.back}
-          onPress={() => goBackOrHome(router)}
-        />
-        <GameText variant="title">Settings</GameText>
-        <GameText variant="body" color={palette.textMuted}>
-          Preferences stay on this device.
-        </GameText>
-      </View>
+      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+        <View style={styles.header}>
+          <GameButton
+            label="Back"
+            variant="ghost"
+            style={styles.back}
+            onPress={() => goBackOrHome(router)}
+          />
+          <GameText variant="title">Settings</GameText>
+          <GameText variant="body" color={palette.textMuted}>
+            Preferences stay on this device.
+          </GameText>
+        </View>
 
-      <View style={styles.list}>
-        <SettingsToggle
-          label="Sound effects"
-          description="Orb taps, chains, combos, boosters, and results."
-          value={soundEnabled}
-          onValueChange={(value) => {
-            setSoundEnabled(value);
-            void syncGameplayMusic(usePuzzleStore.getState().isPaused);
-          }}
-        />
-        <SettingsToggle
-          label="Background music"
-          description="Looping space ambience during gameplay."
-          value={musicEnabled}
-          onValueChange={(value) => {
-            setMusicEnabled(value);
-            void syncGameplayMusic(usePuzzleStore.getState().isPaused);
-          }}
-        />
-        <SettingsToggle
-          label="Vibration"
-          description="Use haptic feedback on supported devices."
-          value={hapticsEnabled}
-          onValueChange={setHapticsEnabled}
-        />
-        <SettingsToggle
-          label="Reduced motion"
-          description="Shorter transitions, fewer particles, and calmer orb motion."
-          value={reducedMotion}
-          onValueChange={setReducedMotion}
-        />
-      </View>
+        <View style={styles.list}>
+          <SettingsToggle
+            label="Sound effects"
+            description="Orb taps, chains, combos, boosters, and results."
+            value={soundEnabled}
+            onValueChange={(value) => {
+              setSoundEnabled(value);
+              void syncGameplayMusic(usePuzzleStore.getState().isPaused);
+            }}
+          />
+          <SettingsToggle
+            label="Background music"
+            description="Looping space ambience during gameplay."
+            value={musicEnabled}
+            onValueChange={(value) => {
+              setMusicEnabled(value);
+              void syncGameplayMusic(usePuzzleStore.getState().isPaused);
+            }}
+          />
+          <SettingsToggle
+            label="Vibration"
+            description="Use haptic feedback on supported devices."
+            value={hapticsEnabled}
+            onValueChange={setHapticsEnabled}
+          />
+          <SettingsToggle
+            label="Reduced motion"
+            description="Shorter transitions, fewer particles, and calmer orb motion."
+            value={reducedMotion}
+            onValueChange={setReducedMotion}
+          />
+        </View>
 
-      <View style={styles.footer}>
-        <GameButton label="Reset progress" variant="secondary" onPress={confirmReset} />
-      </View>
+        <View style={styles.footer}>
+          <GameButton label="Reset progress" variant="secondary" onPress={confirmReset} />
+        </View>
+      </ScrollView>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
+  scrollContent: {
+    flexGrow: 1,
+    paddingBottom: spacing.md,
+  },
   header: {
     gap: spacing.xs,
     paddingBottom: spacing.lg,

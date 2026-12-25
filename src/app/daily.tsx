@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router';
 import { useEffect } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { AnimatedOrb } from '@/components/art/animated-orb';
 import { CoinMark } from '@/components/art/coin-mark';
@@ -49,79 +49,85 @@ export default function DailyChallengeScreen() {
         <AnimatedOrb size={52} tone="yellow" delay={240} style={styles.orbRight} />
       </View>
 
-      <GameButton
-        label="Back"
-        variant="ghost"
-        size="sm"
-        style={styles.back}
-        onPress={() => goBackOrHome(router)}
-      />
+      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+        <GameButton
+          label="Back"
+          variant="ghost"
+          size="sm"
+          style={styles.back}
+          onPress={() => goBackOrHome(router)}
+        />
 
-      <View style={styles.hero}>
-        <GameText variant="caption" color={palette.pink} align="center">
-          DAILY ORBIT
-        </GameText>
-        <GameText variant="title" align="center">
-          Daily Challenge
-        </GameText>
-        <GameText variant="body" color={palette.textMuted} align="center">
-          Clear today&apos;s featured puzzle to collect the daily coin reward. Login gifts are
-          claimed from the home vault.
-        </GameText>
-      </View>
-
-      <GameCard>
-        <GameText variant="caption" color={palette.cyan}>
-          {today}
-        </GameText>
-        <GameText variant="subtitle">{level?.name ?? 'Unknown orbit'}</GameText>
-        <GameText variant="body" color={palette.textMuted}>
-          {level
-            ? `${level.rows}×${level.cols} · ${level.maxMoves} moves · ${level.rewardCoins} first-clear coins`
-            : 'The daily orbit is still forming.'}
-        </GameText>
-        <View style={styles.reward}>
-          <CoinMark size={28} />
-          <GameText variant="hud" color={palette.yellow}>
-            {claimed ? 'Reward collected' : `+${DAILY_REWARD_COINS} coins`}
+        <View style={styles.hero}>
+          <GameText variant="caption" color={palette.pink} align="center">
+            DAILY ORBIT
+          </GameText>
+          <GameText variant="title" align="center">
+            Daily Challenge
+          </GameText>
+          <GameText variant="body" color={palette.textMuted} align="center">
+            Clear today&apos;s featured puzzle to collect the daily coin reward. Login gifts are
+            claimed from the home vault.
           </GameText>
         </View>
-        {status?.reason === 'clockRollback' ? (
-          <GameText variant="caption" color={palette.coral}>
-            The device clock moved backwards, so today&apos;s reward is locked until the clock
-            catches up.
-          </GameText>
-        ) : null}
-      </GameCard>
 
-      <View style={styles.actions}>
-        <GameButton
-          label={hydrated ? 'Play daily orbit' : 'Loading…'}
-          size="lg"
-          disabled={!hydrated || !level}
-          onPress={playDaily}
-        />
-        <GameButton
-          label={
-            claimed
-              ? 'Come back tomorrow'
-              : completed
-                ? 'Collect reward'
-                : 'Clear the puzzle to collect'
-          }
-          variant="gold"
-          disabled={!hydrated || claimed || !completed || status?.reason === 'clockRollback'}
-          onPress={() => {
-            const result = completeDailyPuzzle();
-            playFeedback(result.allowed ? 'reward' : 'invalid');
-          }}
-        />
-      </View>
+        <GameCard>
+          <GameText variant="caption" color={palette.cyan}>
+            {today}
+          </GameText>
+          <GameText variant="subtitle">{level?.name ?? 'Unknown orbit'}</GameText>
+          <GameText variant="body" color={palette.textMuted}>
+            {level
+              ? `${level.rows}×${level.cols} · ${level.maxMoves} moves · ${level.rewardCoins} first-clear coins`
+              : 'The daily orbit is still forming.'}
+          </GameText>
+          <View style={styles.reward}>
+            <CoinMark size={28} />
+            <GameText variant="hud" color={palette.yellow}>
+              {claimed ? 'Reward collected' : `+${DAILY_REWARD_COINS} coins`}
+            </GameText>
+          </View>
+          {status?.reason === 'clockRollback' ? (
+            <GameText variant="caption" color={palette.coral}>
+              The device clock moved backwards, so today&apos;s reward is locked until the clock
+              catches up.
+            </GameText>
+          ) : null}
+        </GameCard>
+
+        <View style={styles.actions}>
+          <GameButton
+            label={hydrated ? 'Play daily orbit' : 'Loading…'}
+            size="lg"
+            disabled={!hydrated || !level}
+            onPress={playDaily}
+          />
+          <GameButton
+            label={
+              claimed
+                ? 'Come back tomorrow'
+                : completed
+                  ? 'Collect reward'
+                  : 'Clear the puzzle to collect'
+            }
+            variant="gold"
+            disabled={!hydrated || claimed || !completed || status?.reason === 'clockRollback'}
+            onPress={() => {
+              const result = completeDailyPuzzle();
+              playFeedback(result.allowed ? 'reward' : 'invalid');
+            }}
+          />
+        </View>
+      </ScrollView>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
+  content: {
+    flexGrow: 1,
+    paddingBottom: spacing.md,
+  },
   back: {
     alignSelf: 'flex-start',
   },

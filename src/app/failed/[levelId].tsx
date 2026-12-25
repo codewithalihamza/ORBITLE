@@ -1,6 +1,6 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { GameButton } from '@/components/ui/game-button';
 import { GameCard } from '@/components/ui/game-card';
@@ -106,78 +106,85 @@ export default function LevelFailedScreen() {
 
   return (
     <Screen>
-      <View style={styles.center}>
-        <GameText variant="caption" color={palette.coral} align="center">
-          LEVEL {level.id} {failedNow ? 'FAILED' : 'RETRY'}
-        </GameText>
-        <GameText variant="title" align="center">
-          {failedNow ? 'Energy faded' : level.name}
-        </GameText>
-        <GameText variant="body" color={palette.textMuted} align="center">
-          {level.name} still needs a cleaner chain. Retry the same layout.
-        </GameText>
-        <GameCard style={styles.card}>
-          <GameText variant="body">{objectiveSummary(level)}</GameText>
-          <GameText variant="subtitle">Score {result?.score ?? 0}</GameText>
-          <GameText variant="body" color={palette.textMuted}>
-            Moves left {result?.movesRemaining ?? level.maxMoves} · Limit {level.maxMoves}
+      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+        <View style={styles.center}>
+          <GameText variant="caption" color={palette.coral} align="center">
+            LEVEL {level.id} {failedNow ? 'FAILED' : 'RETRY'}
           </GameText>
-          <GameText variant="caption" color={palette.textMuted}>
-            Wallet {coins} coins
+          <GameText variant="title" align="center">
+            {failedNow ? 'Energy faded' : level.name}
           </GameText>
-        </GameCard>
-        {failedNow && adsOffered ? (
-          <>
-            <GameButton
-              label={
-                movesOffer.busy
-                  ? 'Opening rewarded ad…'
-                  : `Watch ad · +${rewardedExtraMovesAmount()} moves`
-              }
-              size="lg"
-              disabled={!movesOffer.available || movesOffer.busy}
-              accessibilityLabel={`Watch rewarded advertisement for ${rewardedExtraMovesAmount()} extra moves`}
-              onPress={handleMovesReward}
-            />
-            <GameText variant="caption" color={palette.textMuted} align="center">
-              {offerHint(movesOffer.ready, movesOffer.noFill, movesOffer.available)}
+          <GameText variant="body" color={palette.textMuted} align="center">
+            {level.name} still needs a cleaner chain. Retry the same layout.
+          </GameText>
+          <GameCard style={styles.card}>
+            <GameText variant="body">{objectiveSummary(level)}</GameText>
+            <GameText variant="subtitle">Score {result?.score ?? 0}</GameText>
+            <GameText variant="body" color={palette.textMuted}>
+              Moves left {result?.movesRemaining ?? level.maxMoves} · Limit {level.maxMoves}
             </GameText>
-            <GameButton
-              label={
-                coinsOffer.busy
-                  ? 'Opening rewarded ad…'
-                  : `Watch ad · +${REWARDED_BONUS_COINS} coins`
-              }
-              variant="gold"
-              disabled={!coinsOffer.available || coinsOffer.busy}
-              accessibilityLabel={`Watch rewarded advertisement for ${REWARDED_BONUS_COINS} bonus coins`}
-              onPress={handleCoinsReward}
-            />
-          </>
-        ) : null}
-        {adMessage ? (
-          <GameText variant="caption" color={palette.gold} align="center">
-            {adMessage}
-          </GameText>
-        ) : null}
-        <GameButton
-          label="Try again"
-          size="lg"
-          variant="secondary"
-          accessibilityLabel="Try level again"
-          onPress={() => router.replace(`/play/${level.id}`)}
-        />
-        <GameButton
-          label="Level select"
-          variant="ghost"
-          onPress={() => router.replace('/levels')}
-        />
-      </View>
+            <GameText variant="caption" color={palette.textMuted}>
+              Wallet {coins} coins
+            </GameText>
+          </GameCard>
+          {failedNow && adsOffered ? (
+            <>
+              <GameButton
+                label={
+                  movesOffer.busy
+                    ? 'Opening rewarded ad…'
+                    : `Watch ad · +${rewardedExtraMovesAmount()} moves`
+                }
+                size="lg"
+                disabled={!movesOffer.available || movesOffer.busy}
+                accessibilityLabel={`Watch rewarded advertisement for ${rewardedExtraMovesAmount()} extra moves`}
+                onPress={handleMovesReward}
+              />
+              <GameText variant="caption" color={palette.textMuted} align="center">
+                {offerHint(movesOffer.ready, movesOffer.noFill, movesOffer.available)}
+              </GameText>
+              <GameButton
+                label={
+                  coinsOffer.busy
+                    ? 'Opening rewarded ad…'
+                    : `Watch ad · +${REWARDED_BONUS_COINS} coins`
+                }
+                variant="gold"
+                disabled={!coinsOffer.available || coinsOffer.busy}
+                accessibilityLabel={`Watch rewarded advertisement for ${REWARDED_BONUS_COINS} bonus coins`}
+                onPress={handleCoinsReward}
+              />
+            </>
+          ) : null}
+          {adMessage ? (
+            <GameText variant="caption" color={palette.gold} align="center">
+              {adMessage}
+            </GameText>
+          ) : null}
+          <GameButton
+            label="Try again"
+            size="lg"
+            variant="secondary"
+            accessibilityLabel="Try level again"
+            onPress={() => router.replace(`/play/${level.id}`)}
+          />
+          <GameButton
+            label="Level select"
+            variant="ghost"
+            onPress={() => router.replace('/levels')}
+          />
+        </View>
+      </ScrollView>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
+  scrollContent: {
+    flexGrow: 1,
+    justifyContent: 'center',
+    paddingVertical: spacing.md,
+  },
   center: {
     flex: 1,
     justifyContent: 'center',

@@ -1,5 +1,5 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { BoosterBar } from '@/components/game/booster-bar';
@@ -50,7 +50,11 @@ export default function PlayScreen() {
   const isDailyChallenge = resolvedMode === 'daily';
   const hydrated = useStoresHydrated();
   const { level, unlocked } = useGameSession(resolvedLevelId, isDailyChallenge);
-  const boardSize = useBoardSize();
+  const maxBoardSize = useBoardSize();
+  const [boardArea, setBoardArea] = useState<{ width: number; height: number } | null>(null);
+  const boardSize = boardArea
+    ? Math.max(1, Math.min(maxBoardSize, boardArea.width, boardArea.height))
+    : maxBoardSize;
   const endPuzzle = usePuzzleStore((state) => state.endPuzzle);
   const gameState = usePuzzleStore((state) => state.gameState);
   const isPaused = usePuzzleStore((state) => state.isPaused);
@@ -259,7 +263,16 @@ export default function PlayScreen() {
         ) : null}
       </GameCard>
 
-      <View style={styles.boardWrap}>
+      <View
+        style={styles.boardWrap}
+        onLayout={({ nativeEvent: { layout } }) => {
+          setBoardArea((current) =>
+            current?.width === layout.width && current.height === layout.height
+              ? current
+              : { width: layout.width, height: layout.height },
+          );
+        }}
+      >
         <PuzzleBoardCanvas size={boardSize} />
       </View>
 

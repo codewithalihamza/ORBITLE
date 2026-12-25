@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 
 import { AnimatedOrb } from '@/components/art/animated-orb';
 import { CoinMark } from '@/components/art/coin-mark';
@@ -38,8 +38,11 @@ export default function HomeScreen() {
     loginStatus?.allowed ? loginStatus.nextStreak : Math.max(1, loginStreak),
   );
   const compact = height < 720 || width < 370;
+  const veryCompact = height < 620;
   const lowMemory = isLowMemoryDevice();
-  const markSize = Math.max(108, Math.min(width * 0.42, height * 0.22, 168));
+  const markSize = compact
+    ? Math.max(88, Math.min(width * 0.42, height * 0.18, 136))
+    : Math.max(108, Math.min(width * 0.42, height * 0.22, 168));
   const orbSize = compact ? 54 : 68;
   const [walletOpen, setWalletOpen] = useState(false);
   const starCount = Object.values(starsByLevel).reduce((sum, value) => sum + value, 0);
@@ -52,155 +55,164 @@ export default function HomeScreen() {
 
   return (
     <Screen>
-      <View style={styles.screen}>
-        {lowMemory ? null : (
-          <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-            <AnimatedOrb
-              size={orbSize}
-              tone="cyan"
-              delay={0}
-              drift={14}
-              style={[styles.orb, styles.orbA]}
-            />
-            <AnimatedOrb
-              size={orbSize * 0.82}
-              tone="pink"
-              delay={280}
-              drift={18}
-              style={[styles.orb, styles.orbB]}
-            />
-            <AnimatedOrb
-              size={orbSize * 0.7}
-              tone="yellow"
-              delay={520}
-              drift={12}
-              style={[styles.orb, styles.orbC]}
-            />
-            <AnimatedOrb
-              size={orbSize * 0.9}
-              tone="violet"
-              delay={160}
-              drift={16}
-              style={[styles.orb, styles.orbD]}
-            />
-            <AnimatedOrb
-              size={orbSize * 0.64}
-              tone="orange"
-              delay={740}
-              drift={10}
-              style={[styles.orb, styles.orbE]}
-            />
-          </View>
-        )}
+      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+        <View style={styles.screen}>
+          {lowMemory ? null : (
+            <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+              <AnimatedOrb
+                size={orbSize}
+                tone="cyan"
+                delay={0}
+                drift={14}
+                style={[styles.orb, styles.orbA]}
+              />
+              <AnimatedOrb
+                size={orbSize * 0.82}
+                tone="pink"
+                delay={280}
+                drift={18}
+                style={[styles.orb, styles.orbB]}
+              />
+              <AnimatedOrb
+                size={orbSize * 0.7}
+                tone="yellow"
+                delay={520}
+                drift={12}
+                style={[styles.orb, styles.orbC]}
+              />
+              <AnimatedOrb
+                size={orbSize * 0.9}
+                tone="violet"
+                delay={160}
+                drift={16}
+                style={[styles.orb, styles.orbD]}
+              />
+              <AnimatedOrb
+                size={orbSize * 0.64}
+                tone="orange"
+                delay={740}
+                drift={10}
+                style={[styles.orb, styles.orbE]}
+              />
+            </View>
+          )}
 
-        <View style={styles.hud}>
-          <HudChip
-            label="LEVEL"
-            value={hydrated ? String(playerLevel) : '—'}
-            onPress={() => router.push('/levels')}
-          />
-          <View style={styles.hudRight}>
+          <View style={styles.hud}>
             <HudChip
-              label="COINS"
-              value={hydrated ? String(coins) : '—'}
-              icon={<CoinMark size={28} />}
-              onPress={() => setWalletOpen((open) => !open)}
+              label="LEVEL"
+              value={hydrated ? String(playerLevel) : '—'}
+              onPress={() => router.push('/levels')}
             />
-            <IconButton accessibilityLabel="Settings" onPress={() => router.push('/settings')} />
+            <View style={styles.hudRight}>
+              <HudChip
+                label="COINS"
+                value={hydrated ? String(coins) : '—'}
+                icon={<CoinMark size={28} />}
+                onPress={() => setWalletOpen((open) => !open)}
+              />
+              <IconButton accessibilityLabel="Settings" onPress={() => router.push('/settings')} />
+            </View>
           </View>
-        </View>
 
-        {walletOpen ? (
-          <GameCard style={styles.wallet}>
-            <GameText variant="subtitle">Star vault</GameText>
-            <GameText variant="body" color={palette.textMuted}>
-              {hydrated
-                ? `${coins} coins and ${starCount} stars. Login streak ${loginStreak}.`
-                : 'Opening your vault…'}
+          {walletOpen ? (
+            <GameCard style={styles.wallet}>
+              <GameText variant="subtitle">Star vault</GameText>
+              <GameText variant="body" color={palette.textMuted}>
+                {hydrated
+                  ? `${coins} coins and ${starCount} stars. Login streak ${loginStreak}.`
+                  : 'Opening your vault…'}
+              </GameText>
+              <GameButton
+                label={
+                  loginStatus?.allowed
+                    ? `Claim login gift · +${nextLoginReward}`
+                    : loginStatus?.reason === 'clockRollback'
+                      ? 'Clock rollback blocked'
+                      : 'Login gift claimed'
+                }
+                variant="gold"
+                size="sm"
+                disabled={!hydrated || !loginStatus?.allowed}
+                onPress={() => {
+                  const result = claimDailyLoginReward();
+                  playFeedback(result.allowed ? 'reward' : 'invalid');
+                }}
+              />
+              <GameButton
+                label="Daily Challenge"
+                variant="daily"
+                size="sm"
+                onPress={() => router.push('/daily')}
+              />
+              <GameButton
+                label="Shop"
+                variant="secondary"
+                size="sm"
+                onPress={() => router.push('/shop')}
+              />
+            </GameCard>
+          ) : null}
+
+          <View style={[styles.hero, compact && styles.heroCompact]}>
+            <OrbitleLogo markSize={markSize} compact={compact} />
+            <GameText
+              variant={compact ? 'caption' : 'body'}
+              color={palette.textMuted}
+              align="center"
+            >
+              Link matching orbs, clear each objective, and open the next level.
             </GameText>
+          </View>
+
+          <View style={[styles.actions, compact && styles.actionsCompact]}>
+            <GameButton
+              label={hydrated ? 'Play' : 'Loading…'}
+              size={veryCompact ? 'lg' : 'xl'}
+              disabled={!hydrated}
+              onPress={() => router.push(`/play/${continueLevelId}`)}
+            />
             <GameButton
               label={
-                loginStatus?.allowed
-                  ? `Claim login gift · +${nextLoginReward}`
-                  : loginStatus?.reason === 'clockRollback'
-                    ? 'Clock rollback blocked'
-                    : 'Login gift claimed'
+                loginStatus?.allowed ? `Claim login gift · +${nextLoginReward}` : 'Daily Challenge'
               }
-              variant="gold"
-              size="sm"
-              disabled={!hydrated || !loginStatus?.allowed}
-              onPress={() => {
-                const result = claimDailyLoginReward();
-                playFeedback(result.allowed ? 'reward' : 'invalid');
-              }}
-            />
-            <GameButton
-              label="Daily Challenge"
               variant="daily"
-              size="sm"
-              onPress={() => router.push('/daily')}
+              size={veryCompact ? 'md' : 'lg'}
+              disabled={!hydrated}
+              onPress={() => {
+                if (loginStatus?.allowed) {
+                  const result = claimDailyLoginReward();
+                  playFeedback(result.allowed ? 'reward' : 'invalid');
+                  return;
+                }
+                router.push('/daily');
+              }}
             />
             <GameButton
               label="Shop"
               variant="secondary"
-              size="sm"
+              size={veryCompact ? 'md' : 'lg'}
+              disabled={!hydrated}
               onPress={() => router.push('/shop')}
             />
-          </GameCard>
-        ) : null}
-
-        <View style={styles.hero}>
-          <OrbitleLogo markSize={markSize} compact={compact} />
-          <GameText variant="body" color={palette.textMuted} align="center">
-            Link matching orbs, clear each objective, and open the next level.
-          </GameText>
-        </View>
-
-        <View style={styles.actions}>
-          <GameButton
-            label={hydrated ? 'Play' : 'Loading…'}
-            size="xl"
-            disabled={!hydrated}
-            onPress={() => router.push(`/play/${continueLevelId}`)}
-          />
-          <GameButton
-            label={
-              loginStatus?.allowed ? `Claim login gift · +${nextLoginReward}` : 'Daily Challenge'
-            }
-            variant="daily"
-            size="lg"
-            disabled={!hydrated}
-            onPress={() => {
-              if (loginStatus?.allowed) {
-                const result = claimDailyLoginReward();
-                playFeedback(result.allowed ? 'reward' : 'invalid');
-                return;
-              }
-              router.push('/daily');
-            }}
-          />
-          <GameButton
-            label="Shop"
-            variant="secondary"
-            size="lg"
-            disabled={!hydrated}
-            onPress={() => router.push('/shop')}
-          />
-          <Pressable onPress={() => router.push('/how-to-play')} style={styles.howTo}>
-            <GameText variant="caption" color={palette.cyan} align="center">
-              How to play
+            <Pressable onPress={() => router.push('/how-to-play')} style={styles.howTo}>
+              <GameText variant="caption" color={palette.cyan} align="center">
+                How to play
+              </GameText>
+            </Pressable>
+            <GameText variant="caption" color={palette.textMuted} align="center">
+              {hydrated ? `Level ${highestUnlocked} is open` : 'Restoring saved progress'}
             </GameText>
-          </Pressable>
-          <GameText variant="caption" color={palette.textMuted} align="center">
-            {hydrated ? `Level ${highestUnlocked} is open` : 'Restoring saved progress'}
-          </GameText>
+          </View>
         </View>
-      </View>
+      </ScrollView>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
+  scrollContent: {
+    flexGrow: 1,
+  },
   screen: {
     flex: 1,
   },
@@ -227,10 +239,16 @@ const styles = StyleSheet.create({
     gap: spacing.md,
     paddingHorizontal: spacing.sm,
   },
+  heroCompact: {
+    gap: spacing.sm,
+  },
   actions: {
     gap: spacing.sm,
     paddingBottom: spacing.sm,
     zIndex: 2,
+  },
+  actionsCompact: {
+    gap: spacing.xs,
   },
   howTo: {
     paddingVertical: spacing.xs,

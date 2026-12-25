@@ -1,5 +1,5 @@
 import { type Href, useLocalSearchParams, useRouter } from 'expo-router';
-import { StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { CoinRewardAnimation } from '@/components/effects/coin-reward-animation';
 import { VictoryParticles } from '@/components/effects/victory-particles';
@@ -78,70 +78,77 @@ export default function LevelCompleteScreen() {
   return (
     <Screen>
       <VictoryParticles active={cleared} reducedMotion={reducedMotion} />
-      <View style={styles.center}>
-        <GameText variant="caption" color={palette.gold} align="center">
-          LEVEL {level.id} CLEARED
-        </GameText>
-        <GameText variant="title" align="center">
-          {level.name}
-        </GameText>
-        <StarRow stars={result?.stars ?? stars} />
-        <GameCard style={styles.card}>
-          <GameText variant="body" color={palette.textMuted}>
-            {objectiveSummary(level)}
+      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+        <View style={styles.center}>
+          <GameText variant="caption" color={palette.gold} align="center">
+            LEVEL {level.id} CLEARED
           </GameText>
-          <GameText variant="subtitle">Score {result?.score ?? bestScore}</GameText>
-          <GameText variant="body" color={palette.textMuted}>
-            High score {bestScore}
-            {result ? ` · ${result.movesRemaining} moves to spare` : ''}
+          <GameText variant="title" align="center">
+            {level.name}
           </GameText>
-          {showCoinBurst ? (
-            <CoinRewardAnimation amount={result?.coinsAwarded ?? 0} active />
+          <StarRow stars={result?.stars ?? stars} />
+          <GameCard style={styles.card}>
+            <GameText variant="body" color={palette.textMuted}>
+              {objectiveSummary(level)}
+            </GameText>
+            <GameText variant="subtitle">Score {result?.score ?? bestScore}</GameText>
+            <GameText variant="body" color={palette.textMuted}>
+              High score {bestScore}
+              {result ? ` · ${result.movesRemaining} moves to spare` : ''}
+            </GameText>
+            {showCoinBurst ? (
+              <CoinRewardAnimation amount={result?.coinsAwarded ?? 0} active />
+            ) : (
+              <View accessibilityLabel="Coin reward already collected">
+                <GameText variant="hud" color={palette.yellow}>
+                  {result?.firstClear
+                    ? `+${result.coinsAwarded} coins`
+                    : result
+                      ? 'Replay clear · coins already collected'
+                      : `${level.rewardCoins} coin reward already saved`}
+                </GameText>
+              </View>
+            )}
+            <GameText variant="caption" color={palette.textMuted}>
+              Wallet {coins} coins
+            </GameText>
+          </GameCard>
+          {nextLevelId ? (
+            <GameButton
+              label="Next level"
+              size="lg"
+              accessibilityLabel="Play next level"
+              onPress={() => void leaveWithOptionalInterstitial(`/play/${nextLevelId}`)}
+            />
           ) : (
-            <View accessibilityLabel="Coin reward already collected">
-              <GameText variant="hud" color={palette.yellow}>
-                {result?.firstClear
-                  ? `+${result.coinsAwarded} coins`
-                  : result
-                    ? 'Replay clear · coins already collected'
-                    : `${level.rewardCoins} coin reward already saved`}
-              </GameText>
-            </View>
+            <GameText variant="body" color={palette.cyan} align="center">
+              You cleared every orbit in the campaign.
+            </GameText>
           )}
-          <GameText variant="caption" color={palette.textMuted}>
-            Wallet {coins} coins
-          </GameText>
-        </GameCard>
-        {nextLevelId ? (
           <GameButton
-            label="Next level"
-            size="lg"
-            accessibilityLabel="Play next level"
-            onPress={() => void leaveWithOptionalInterstitial(`/play/${nextLevelId}`)}
+            label="Replay"
+            variant="secondary"
+            accessibilityLabel="Replay level"
+            onPress={() => void leaveWithOptionalInterstitial(`/play/${level.id}`)}
           />
-        ) : (
-          <GameText variant="body" color={palette.cyan} align="center">
-            You cleared every orbit in the campaign.
-          </GameText>
-        )}
-        <GameButton
-          label="Replay"
-          variant="secondary"
-          accessibilityLabel="Replay level"
-          onPress={() => void leaveWithOptionalInterstitial(`/play/${level.id}`)}
-        />
-        <GameButton
-          label="Level select"
-          variant="ghost"
-          accessibilityLabel="Open level select"
-          onPress={() => void leaveWithOptionalInterstitial('/levels')}
-        />
-      </View>
+          <GameButton
+            label="Level select"
+            variant="ghost"
+            accessibilityLabel="Open level select"
+            onPress={() => void leaveWithOptionalInterstitial('/levels')}
+          />
+        </View>
+      </ScrollView>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
+  scrollContent: {
+    flexGrow: 1,
+    justifyContent: 'center',
+    paddingVertical: spacing.md,
+  },
   center: {
     flex: 1,
     justifyContent: 'center',
