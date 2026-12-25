@@ -1,6 +1,6 @@
 import { memo, useCallback, useEffect, useMemo, useRef } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { Canvas, Group, Path, RoundedRect, Skia, useClock } from '@shopify/react-native-skia';
+import { Canvas, Group, Path, RoundedRect, Skia } from '@shopify/react-native-skia';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import { runOnJS, useDerivedValue, useSharedValue } from 'react-native-reanimated';
 
@@ -11,7 +11,7 @@ import { createGridLayout, pointToCell } from '@/game/engine/grid-layout';
 import { COMBO_CHAIN_LENGTH } from '@/game/feedback';
 import { getOrbTheme } from '@/game/themes';
 import { playFeedback } from '@/services';
-import { useProgressStore, usePuzzleStore, useSettingsStore } from '@/store';
+import { useProgressStore, usePuzzleStore, useSelectionStore, useSettingsStore } from '@/store';
 import { palette } from '@/theme';
 import type { CellPosition } from '@/game/types';
 
@@ -22,8 +22,8 @@ export type PuzzleBoardCanvasProps = {
 function PuzzleBoardCanvasComponent({ size }: PuzzleBoardCanvasProps) {
   const reducedMotion = useSettingsStore((state) => state.reducedMotion);
   const gameState = usePuzzleStore((state) => state.gameState);
-  const tryExtendSelection = usePuzzleStore((state) => state.tryExtendSelection);
-  const clearSelection = usePuzzleStore((state) => state.clearSelection);
+  const tryExtendSelection = useSelectionStore((state) => state.tryExtend);
+  const clearSelection = useSelectionStore((state) => state.clear);
   const commitSelection = usePuzzleStore((state) => state.commitSelection);
   const setResolvingMove = usePuzzleStore((state) => state.setResolvingMove);
   const isPaused = usePuzzleStore((state) => state.isPaused);
@@ -40,11 +40,9 @@ function PuzzleBoardCanvasComponent({ size }: PuzzleBoardCanvasProps) {
     [gameState?.board.cols, gameState?.board.rows, size],
   );
   const board = gameState?.board;
-  const selectedCells = useMemo(
-    () => gameState?.selectedConnection.cells ?? [],
-    [gameState?.selectedConnection.cells],
-  );
-  const connectionColor = gameState?.selectedConnection.color;
+  const selection = useSelectionStore((state) => state.connection);
+  const selectedCells = selection.cells;
+  const connectionColor = selection.color;
 
   const layoutMetrics = useSharedValue({
     originX: layout.originX,
@@ -58,7 +56,6 @@ function PuzzleBoardCanvasComponent({ size }: PuzzleBoardCanvasProps) {
   const pointerX = useSharedValue(0);
   const pointerY = useSharedValue(0);
   const isDragging = useSharedValue(false);
-  const clock = useClock();
   const resolveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
@@ -74,6 +71,12 @@ function PuzzleBoardCanvasComponent({ size }: PuzzleBoardCanvasProps) {
   useEffect(() => {
     selectionShared.value = selectedCells.map((cell) => ({ row: cell.row, col: cell.col }));
   }, [selectedCells, selectionShared]);
+
+  useEffect(() => {
+    clearSelection();
+  }, [board, clearSelection]);
+
+  useEffect(() => () => clearSelection(), [clearSelection]);
 
   useEffect(() => {
     return () => {
@@ -147,7 +150,7 @@ function PuzzleBoardCanvasComponent({ size }: PuzzleBoardCanvasProps) {
       }
       clearSelection();
       if (cell && isSelectableCell(board.cells[cell.row]?.[cell.col])) {
-        tryExtendSelection(cell);
+        tryExtendSelection(board, cell);
         playFeedback('orbSelect');
       }
     },
@@ -166,8 +169,8 @@ function PuzzleBoardCanvasComponent({ size }: PuzzleBoardCanvasProps) {
     ],
   );
 
-  const handleMove = useCallback(
-    (x: number, y: number) => {
+  const handleMoveCells = useCallback(
+    (cells: CellPosition[]) => {
       if (
         !board ||
         isPaused ||
@@ -177,27 +180,17 @@ function PuzzleBoardCanvasComponent({ size }: PuzzleBoardCanvasProps) {
       ) {
         return;
       }
-      const cell = pointToCell(layout, x, y);
-      if (cell && isSelectableCell(board.cells[cell.row]?.[cell.col])) {
-        const previousLength =
-          usePuzzleStore.getState().gameState?.selectedConnection.cells.length ?? 0;
-        tryExtendSelection(cell);
-        const nextLength =
-          usePuzzleStore.getState().gameState?.selectedConnection.cells.length ?? 0;
-        if (nextLength > previousLength) {
+      for (const cell of cells) {
+        if (!isSelectableCell(board.cells[cell.row]?.[cell.col])) {
+          continue;
+        }
+        if (tryExtendSelection(board, cell)) {
+          const nextLength = useSelectionStore.getState().connection.cells.length;
           playFeedback('connection', nextLength);
         }
       }
     },
-    [
-      board,
-      gameState?.status,
-      isPaused,
-      isResolvingMove,
-      layout,
-      targetingBooster,
-      tryExtendSelection,
-    ],
+    [board, gameState?.status, isPaused, isResolvingMove, targetingBooster, tryExtendSelection],
   );
 
   const handleFinalize = useCallback(() => {
@@ -206,9 +199,11 @@ function PuzzleBoardCanvasComponent({ size }: PuzzleBoardCanvasProps) {
       return;
     }
     if (targetingBooster) {
+      clearSelection();
       return;
     }
-    const result = commitSelection();
+    const result = commitSelection(useSelectionStore.getState().connection);
+    clearSelection();
     if (result?.accepted) {
       setResolvingMove(true);
       if (result.removedCount >= COMBO_CHAIN_LENGTH) {
@@ -219,7 +214,7 @@ function PuzzleBoardCanvasComponent({ size }: PuzzleBoardCanvasProps) {
     } else if (result && !result.accepted) {
       playFeedback('invalid');
     }
-    const waitMs = result?.accepted ? 340 : 0;
+    const waitMs = result?.accepted ? 240 : 0;
     if (resolveTimer.current) {
       clearTimeout(resolveTimer.current);
     }
@@ -296,8 +291,33 @@ function PuzzleBoardCanvasComponent({ size }: PuzzleBoardCanvasProps) {
       }
       const previous = lastPointerCell.value;
       if (!previous || previous.row !== row || previous.col !== col) {
+        const cells: CellPosition[] = [];
+        if (previous) {
+          let currentCol = previous.col;
+          let currentRow = previous.row;
+          const deltaCol = Math.abs(col - currentCol);
+          const stepCol = currentCol < col ? 1 : -1;
+          const deltaRow = -Math.abs(row - currentRow);
+          const stepRow = currentRow < row ? 1 : -1;
+          let error = deltaCol + deltaRow;
+
+          while (currentCol !== col || currentRow !== row) {
+            const doubledError = 2 * error;
+            if (doubledError >= deltaRow) {
+              error += deltaRow;
+              currentCol += stepCol;
+            }
+            if (doubledError <= deltaCol) {
+              error += deltaCol;
+              currentRow += stepRow;
+            }
+            cells.push({ row: currentRow, col: currentCol });
+          }
+        } else {
+          cells.push({ row, col });
+        }
         lastPointerCell.value = { row, col };
-        runOnJS(handleMove)(event.x, event.y);
+        runOnJS(handleMoveCells)(cells);
       }
     },
     onFinalize: () => {
@@ -344,7 +364,6 @@ function PuzzleBoardCanvasComponent({ size }: PuzzleBoardCanvasProps) {
                   id={sprite.id}
                   color={sprite.color}
                   radius={layout.orbRadius}
-                  clock={clock}
                   motionProgress={transition.progress}
                   popProgress={transition.popProgress}
                   poppingIds={transition.poppingIds}

@@ -10,7 +10,6 @@ type PuzzleOrbProps = {
   id: string;
   color: EngineOrbColor;
   radius: number;
-  clock: SharedValue<number>;
   motionProgress: SharedValue<number>;
   popProgress: SharedValue<number>;
   poppingIds: SharedValue<string[]>;
@@ -23,18 +22,9 @@ type PuzzleOrbProps = {
   tone: OrbTonePaint;
 };
 
-function phaseForId(id: string): number {
-  let hash = 0;
-  for (let index = 0; index < id.length; index += 1) {
-    hash = (hash * 31 + id.charCodeAt(index)) >>> 0;
-  }
-  return (hash % 360) * (Math.PI / 180);
-}
-
 export const PuzzleOrb = memo(function PuzzleOrb({
   id,
   radius,
-  clock,
   motionProgress,
   popProgress,
   poppingIds,
@@ -46,18 +36,12 @@ export const PuzzleOrb = memo(function PuzzleOrb({
   special,
   tone,
 }: PuzzleOrbProps) {
-  const phase = phaseForId(id);
-
   const cx = useDerivedValue(() => {
     const from = fromSnapshot.value[id];
     const to = toSnapshot.value[id];
     const mix = motionProgress.value;
     const baseX = from && to ? from.x + (to.x - from.x) * mix : (to?.x ?? from?.x ?? 0);
-    if (reducedMotion) {
-      return baseX;
-    }
-    const bob = Math.sin(clock.value / 900 + phase) * 2.4;
-    return baseX + (selected ? 0 : bob * 0.35);
+    return baseX;
   });
 
   const cy = useDerivedValue(() => {
@@ -65,11 +49,7 @@ export const PuzzleOrb = memo(function PuzzleOrb({
     const to = toSnapshot.value[id];
     const mix = motionProgress.value;
     const baseY = from && to ? from.y + (to.y - from.y) * mix : (to?.y ?? from?.y ?? 0);
-    if (reducedMotion) {
-      return baseY;
-    }
-    const bob = Math.sin(clock.value / 760 + phase) * 3.2;
-    return baseY + bob;
+    return baseY;
   });
 
   const scale = useDerivedValue(() => {
@@ -77,12 +57,11 @@ export const PuzzleOrb = memo(function PuzzleOrb({
     const to = toSnapshot.value[id];
     const mix = motionProgress.value;
     const travelScale = from && to ? from.scale + (to.scale - from.scale) * mix : 1;
-    const pulse = reducedMotion ? 1 : 1 + Math.sin(clock.value / 620 + phase) * 0.035;
     const selectedScale = selected ? 1.14 : 1;
     const isPopping = poppingIds.value.includes(id);
     const popScale = isPopping ? 1 - popProgress.value * 0.7 : 1;
     const popFade = isPopping ? 1 - popProgress.value : 1;
-    return travelScale * pulse * selectedScale * popScale * popFade;
+    return travelScale * selectedScale * popScale * popFade;
   });
 
   const opacity = useDerivedValue(() => {

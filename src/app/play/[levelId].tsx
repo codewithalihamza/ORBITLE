@@ -17,7 +17,7 @@ import { useBoardSize, useGameSession, useGameplayAudio, useStoresHydrated } fro
 import { playFeedback, recordLevelCompletedForAds } from '@/services';
 import { trackLevelCompleted, trackLevelFailed } from '@/services/analytics';
 import { starsForClear } from '@/game/progression';
-import { useProgressStore, usePuzzleStore, useSessionStore } from '@/store';
+import { useProgressStore, usePuzzleStore, useSelectionStore, useSessionStore } from '@/store';
 import { palette, radii, spacing } from '@/theme';
 
 function invalidCopy(reason: string | null): string | null {
@@ -271,12 +271,8 @@ export default function PlayScreen() {
         <GameText variant="caption" color={palette.coral} align="center">
           {hint}
         </GameText>
-      ) : gameState?.selectedConnection.cells.length ? (
-        <GameText variant="caption" color={palette.cyan} align="center">
-          {gameState.selectedConnection.cells.length} linked ·{' '}
-          {gameState.selectedConnection.cells.length >= 3 ? 'release to clear' : 'keep connecting'}
-        </GameText>
       ) : null}
+      <SelectionStatus visible={!targetingBooster && !hint} />
 
       <View style={styles.boosterWrap}>
         <BoosterBar
@@ -316,6 +312,18 @@ export default function PlayScreen() {
         </View>
       ) : null}
     </Screen>
+  );
+}
+
+function SelectionStatus({ visible }: { visible: boolean }) {
+  const count = useSelectionStore((state) => state.connection.cells.length);
+  if (!visible || count === 0) {
+    return null;
+  }
+  return (
+    <GameText variant="caption" color={palette.cyan} align="center">
+      {count} linked · {count >= 3 ? 'release to clear' : 'keep connecting'}
+    </GameText>
   );
 }
 

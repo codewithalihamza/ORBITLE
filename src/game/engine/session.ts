@@ -136,12 +136,22 @@ export function selectConnectionCell(state: GameState, position: CellPosition): 
     return cloneGameState(state);
   }
 
-  const next = cloneGameState(state);
-  next.selectedConnection =
-    next.selectedConnection.cells.length === 0
-      ? startConnection(next.board, position)
-      : extendConnection(next.board, next.selectedConnection, position);
-  return next;
+  const selectedConnection =
+    state.selectedConnection.cells.length === 0
+      ? startConnection(state.board, position)
+      : extendConnection(state.board, state.selectedConnection, position);
+  if (
+    selectedConnection.cells.length === state.selectedConnection.cells.length &&
+    selectedConnection.color === state.selectedConnection.color &&
+    selectedConnection.cells.every(
+      (cell, index) =>
+        cell.row === state.selectedConnection.cells[index]?.row &&
+        cell.col === state.selectedConnection.cells[index]?.col,
+    )
+  ) {
+    return state;
+  }
+  return { ...state, selectedConnection };
 }
 
 export function clearSelectedConnection(state: GameState): GameState {

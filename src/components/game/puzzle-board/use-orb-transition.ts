@@ -1,5 +1,5 @@
 /* eslint-disable react-hooks/immutability, react-hooks/set-state-in-effect -- Reanimated shared values are updated from layout effects here. */
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Easing, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
 
 import { cellCenter, type GridLayout } from '@/game/engine/grid-layout';
@@ -63,7 +63,7 @@ function snapshotFromBoard(board: Board, layout: GridLayout): TransitionSnapshot
 }
 
 export function useOrbTransition(board: Board, layout: GridLayout, reducedMotion: boolean) {
-  const sprites = collectSprites(board);
+  const sprites = useMemo(() => collectSprites(board), [board]);
   const [burstSprites, setBurstSprites] = useState<OrbSprite[]>([]);
   const progress = useSharedValue(1);
   const fromSnapshot = useSharedValue<TransitionSnapshot>({});
@@ -131,12 +131,12 @@ export function useOrbTransition(board: Board, layout: GridLayout, reducedMotion
     setBurstSprites(removed);
 
     progress.value = withTiming(1, {
-      duration: 320,
+      duration: 220,
       easing: Easing.out(Easing.cubic),
     });
     popProgress.value = withDelay(
-      40,
-      withTiming(1, { duration: 220, easing: Easing.in(Easing.cubic) }, (finished) => {
+      20,
+      withTiming(1, { duration: 140, easing: Easing.in(Easing.cubic) }, (finished) => {
         if (finished) {
           poppingIds.value = [];
         }
@@ -145,7 +145,7 @@ export function useOrbTransition(board: Board, layout: GridLayout, reducedMotion
 
     const burstTimer = globalThis.setTimeout(() => {
       clearBurst();
-    }, 280);
+    }, 180);
 
     previousBoard.current = board;
 
@@ -165,8 +165,11 @@ export function useOrbTransition(board: Board, layout: GridLayout, reducedMotion
     toSnapshot,
   ]);
 
-  const activeIds = new Set(sprites.map((sprite) => sprite.id));
-  const renderSprites = [...sprites, ...burstSprites.filter((sprite) => !activeIds.has(sprite.id))];
+  const activeIds = useMemo(() => new Set(sprites.map((sprite) => sprite.id)), [sprites]);
+  const renderSprites = useMemo(
+    () => [...sprites, ...burstSprites.filter((sprite) => !activeIds.has(sprite.id))],
+    [activeIds, burstSprites, sprites],
+  );
 
   return {
     sprites: renderSprites,

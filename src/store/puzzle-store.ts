@@ -9,13 +9,13 @@ import {
   applyRainbowOrb,
   clearSelectedConnection,
   createGameState,
-  selectConnectionCell,
 } from '@/game/engine/session';
 import { restoreAttemptSnapshot, serializeAttemptSnapshot } from '@/game/save';
 import type {
   BoosterResult,
   CellPosition,
   ConnectionInvalidReason,
+  Connection,
   GameState,
   Level,
   MoveResult,
@@ -39,19 +39,12 @@ type PuzzleState = {
   setPaused: (value: boolean) => void;
   setResolvingMove: (value: boolean) => void;
   setTargetingBooster: (value: TargetingBoosterId | null) => void;
-  tryExtendSelection: (position: CellPosition) => void;
-  clearSelection: () => void;
-  commitSelection: () => MoveResult | null;
+  commitSelection: (connection?: Connection) => MoveResult | null;
   applyTargetedBooster: (position: CellPosition) => BoosterResult | null;
   applyExtraMovesBooster: () => BoosterResult | null;
   setGameState: (state: GameState) => void;
   setHasHydrated: (value: boolean) => void;
 };
-
-function lastCell(connection: GameState['selectedConnection']): CellPosition | null {
-  const entry = connection.cells[connection.cells.length - 1];
-  return entry ?? null;
-}
 
 export const usePuzzleStore = create<PuzzleState>()(
   persist(
@@ -111,42 +104,7 @@ export const usePuzzleStore = create<PuzzleState>()(
         set({ isPaused: value, targetingBooster: value ? null : get().targetingBooster }),
       setResolvingMove: (value) => set({ isResolvingMove: value }),
       setTargetingBooster: (value) => set({ targetingBooster: value, lastInvalidReason: null }),
-      tryExtendSelection: (position) => {
-        const current = get().gameState;
-        if (
-          !current ||
-          current.status !== 'playing' ||
-          get().isPaused ||
-          get().isResolvingMove ||
-          get().targetingBooster
-        ) {
-          return;
-        }
-
-        const tail = lastCell(current.selectedConnection);
-        if (tail && tail.row === position.row && tail.col === position.col) {
-          return;
-        }
-
-        const next = selectConnectionCell(current, position);
-
-        if (next.selectedConnection.cells.length === current.selectedConnection.cells.length) {
-          return;
-        }
-
-        set({
-          gameState: next,
-          lastInvalidReason: null,
-        });
-      },
-      clearSelection: () => {
-        const current = get().gameState;
-        if (!current) {
-          return;
-        }
-        set({ gameState: clearSelectedConnection(current) });
-      },
-      commitSelection: () => {
+      commitSelection: (connection) => {
         const current = get().gameState;
         if (
           !current ||
@@ -158,7 +116,7 @@ export const usePuzzleStore = create<PuzzleState>()(
           return null;
         }
 
-        const result = applyMove(current);
+        const result = applyMove(current, connection ?? current.selectedConnection);
         set({
           gameState: result.accepted ? result.state : clearSelectedConnection(current),
           lastInvalidReason: result.accepted ? null : result.reason,
