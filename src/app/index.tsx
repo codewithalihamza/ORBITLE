@@ -28,7 +28,6 @@ export default function HomeScreen() {
   const coins = useProgressStore((state) => state.coins);
   const highestUnlocked = useProgressStore((state) => state.highestUnlocked);
   const starsByLevel = useProgressStore((state) => state.starsByLevel);
-  const playerLevel = useProgressStore((state) => state.getPlayerLevel());
   const loginStreak = useProgressStore((state) => state.loginStreak);
   const getDailyLoginStatus = useProgressStore((state) => state.getDailyLoginStatus);
   const claimDailyLoginReward = useProgressStore((state) => state.claimDailyLoginReward);
@@ -102,7 +101,7 @@ export default function HomeScreen() {
           <View style={styles.hud}>
             <HudChip
               label="LEVEL"
-              value={hydrated ? String(playerLevel) : '—'}
+              value={hydrated ? continueLevelId : '—'}
               onPress={() => router.push('/levels')}
             />
             <View style={styles.hudRight}>

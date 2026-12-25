@@ -218,14 +218,9 @@ export default function PlayScreen() {
   return (
     <Screen>
       <View style={styles.headerRow}>
-        <HudChip label="Level" value={level.id} accessibilityLabel={`Level ${level.id}`} />
-        <HudChip
-          label="Score"
-          value={String(gameState?.score ?? 0)}
-          accessibilityLabel={`Score ${gameState?.score ?? 0}`}
-        />
-      </View>
-      <View style={styles.controlRow}>
+        <View style={styles.headerSide}>
+          <HudChip label="Level" value={level.id} accessibilityLabel={`Level ${level.id}`} />
+        </View>
         <View style={styles.headerActions}>
           <Pressable
             accessibilityRole="button"
@@ -237,6 +232,13 @@ export default function PlayScreen() {
             <View style={styles.pauseBar} />
           </Pressable>
           <MusicToggle compact />
+        </View>
+        <View style={[styles.headerSide, styles.headerSideRight]}>
+          <HudChip
+            label="Score"
+            value={String(gameState?.score ?? 0)}
+            accessibilityLabel={`Score ${gameState?.score ?? 0}`}
+          />
         </View>
       </View>
 
@@ -353,20 +355,21 @@ const styles = StyleSheet.create({
   headerRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'flex-start',
-    flexWrap: 'wrap',
-    gap: spacing.sm,
+    justifyContent: 'space-between',
+    gap: spacing.md,
     marginBottom: spacing.xs,
   },
-  controlRow: {
-    flexDirection: 'row',
-    justifyContent: 'flex-end',
-    marginBottom: spacing.xs,
+  headerSide: {
+    flex: 1,
+  },
+  headerSideRight: {
+    alignItems: 'flex-end',
   },
   headerActions: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.xs,
+    justifyContent: 'center',
+    gap: spacing.sm,
   },
   pauseControl: {
     width: 40,
