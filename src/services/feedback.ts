@@ -15,11 +15,14 @@ export type FeedbackCue =
   | 'reward'
   | 'invalid';
 
-type SoundCue = Exclude<FeedbackCue, 'invalid'>;
+type SoundCue = Exclude<FeedbackCue, 'invalid'> | 'connection2' | 'connection3' | 'connection4';
 
 const SOUND_SOURCES: Record<SoundCue, number> = {
   orbSelect: require('../../assets/audio/orb-select.wav'),
   connection: require('../../assets/audio/connection.wav'),
+  connection2: require('../../assets/audio/connection-2.wav'),
+  connection3: require('../../assets/audio/connection-3.wav'),
+  connection4: require('../../assets/audio/connection-4.wav'),
   moveSuccess: require('../../assets/audio/move-success.wav'),
   combo: require('../../assets/audio/combo.wav'),
   levelComplete: require('../../assets/audio/level-complete.wav'),
@@ -65,7 +68,7 @@ function playerFor(cue: SoundCue): AudioPlayer | null {
   }
 }
 
-async function playSound(cue: FeedbackCue): Promise<void> {
+async function playSound(cue: FeedbackCue, chainLength: number): Promise<void> {
   if (!useSettingsStore.getState().soundEnabled) {
     return;
   }
@@ -78,7 +81,16 @@ async function playSound(cue: FeedbackCue): Promise<void> {
     lastConnectionSoundAt = now;
   }
 
-  const soundCue: SoundCue = cue === 'invalid' ? 'failure' : cue;
+  const soundCue: SoundCue =
+    cue === 'invalid'
+      ? 'failure'
+      : cue === 'connection' && chainLength >= 5
+        ? 'connection4'
+        : cue === 'connection' && chainLength === 4
+          ? 'connection3'
+          : cue === 'connection' && chainLength === 3
+            ? 'connection2'
+            : cue;
   await ensureAudio();
   const player = playerFor(soundCue);
   if (!player) {
@@ -121,7 +133,7 @@ async function playHaptic(cue: FeedbackCue): Promise<void> {
   }
 }
 
-export function playFeedback(cue: FeedbackCue): void {
-  void playSound(cue);
+export function playFeedback(cue: FeedbackCue, chainLength = 0): void {
+  void playSound(cue, chainLength);
   void playHaptic(cue);
 }

@@ -36,7 +36,6 @@ export function OrbitleLogo({ markSize, compact = false }: OrbitleLogoProps) {
   const animatedStyle = useAnimatedStyle(() => ({
     transform: [{ translateY: -8 * float.value }],
   }));
-
   return (
     <View style={styles.wrap}>
       <Animated.View style={animatedStyle}>

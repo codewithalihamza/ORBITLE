@@ -78,7 +78,7 @@ export const PuzzleOrb = memo(function PuzzleOrb({
     const mix = motionProgress.value;
     const travelScale = from && to ? from.scale + (to.scale - from.scale) * mix : 1;
     const pulse = reducedMotion ? 1 : 1 + Math.sin(clock.value / 620 + phase) * 0.035;
-    const selectedScale = selected ? 1.08 : 1;
+    const selectedScale = selected ? 1.14 : 1;
     const isPopping = poppingIds.value.includes(id);
     const popScale = isPopping ? 1 - popProgress.value * 0.7 : 1;
     const popFade = isPopping ? 1 - popProgress.value : 1;
@@ -148,7 +148,14 @@ export const PuzzleOrb = memo(function PuzzleOrb({
         />
       ) : null}
       {selected ? (
-        <Circle cx={cx} cy={cy} r={haloRadius} color={tone.mid} style="stroke" strokeWidth={3} />
+        <Circle
+          cx={cx}
+          cy={cy}
+          r={haloRadius}
+          color={tone.mid}
+          style="stroke"
+          strokeWidth={Math.max(3, radius * 0.15)}
+        />
       ) : null}
     </Group>
   );

@@ -4,21 +4,20 @@
     "slug": "orbitle",
     "version": "1.0.0",
     "orientation": "portrait",
-    "icon": "./assets/images/icon.png",
+    "icon": "./assets/images/orbitle-app-logo.png",
     "scheme": "orbitle",
     "userInterfaceStyle": "dark",
     "backgroundColor": "#0C0828",
     "ios": {
-      "icon": "./assets/expo.icon",
+      "icon": "./assets/images/orbitle-app-logo.png",
       "supportsTablet": false
     },
     "android": {
       "package": "com.orbitle.game",
       "adaptiveIcon": {
         "backgroundColor": "#0C0828",
-        "foregroundImage": "./assets/images/android-icon-foreground.png",
-        "backgroundImage": "./assets/images/android-icon-background.png",
-        "monochromeImage": "./assets/images/android-icon-monochrome.png"
+        "foregroundImage": "./assets/images/orbitle-adaptive-foreground.png",
+        "monochromeImage": "./assets/images/orbitle-monochrome.png"
       },
       "predictiveBackGestureEnabled": false
     },

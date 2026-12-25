@@ -50,8 +50,11 @@ function PuzzleBoardCanvasComponent({ size }: PuzzleBoardCanvasProps) {
     originX: layout.originX,
     originY: layout.originY,
     cellSize: layout.cellSize,
+    rows: layout.rows,
+    cols: layout.cols,
   });
   const selectionShared = useSharedValue<CellPosition[]>([]);
+  const lastPointerCell = useSharedValue<CellPosition | null>(null);
   const pointerX = useSharedValue(0);
   const pointerY = useSharedValue(0);
   const isDragging = useSharedValue(false);
@@ -63,6 +66,8 @@ function PuzzleBoardCanvasComponent({ size }: PuzzleBoardCanvasProps) {
       originX: layout.originX,
       originY: layout.originY,
       cellSize: layout.cellSize,
+      rows: layout.rows,
+      cols: layout.cols,
     };
   }, [layout, layoutMetrics]);
 
@@ -180,7 +185,7 @@ function PuzzleBoardCanvasComponent({ size }: PuzzleBoardCanvasProps) {
         const nextLength =
           usePuzzleStore.getState().gameState?.selectedConnection.cells.length ?? 0;
         if (nextLength > previousLength) {
-          playFeedback('connection');
+          playFeedback('connection', nextLength);
         }
       }
     },
@@ -272,15 +277,32 @@ function PuzzleBoardCanvasComponent({ size }: PuzzleBoardCanvasProps) {
       isDragging.set(true);
       pointerX.set(event.x);
       pointerY.set(event.y);
+      const metrics = layoutMetrics.value;
+      const col = Math.floor((event.x - metrics.originX) / metrics.cellSize);
+      const row = Math.floor((event.y - metrics.originY) / metrics.cellSize);
+      lastPointerCell.value =
+        row >= 0 && col >= 0 && row < metrics.rows && col < metrics.cols ? { row, col } : null;
       runOnJS(handleBegin)(event.x, event.y);
     },
     onUpdate: (event) => {
       pointerX.set(event.x);
       pointerY.set(event.y);
-      runOnJS(handleMove)(event.x, event.y);
+      const metrics = layoutMetrics.value;
+      const col = Math.floor((event.x - metrics.originX) / metrics.cellSize);
+      const row = Math.floor((event.y - metrics.originY) / metrics.cellSize);
+      if (row < 0 || col < 0 || row >= metrics.rows || col >= metrics.cols) {
+        lastPointerCell.value = null;
+        return;
+      }
+      const previous = lastPointerCell.value;
+      if (!previous || previous.row !== row || previous.col !== col) {
+        lastPointerCell.value = { row, col };
+        runOnJS(handleMove)(event.x, event.y);
+      }
     },
     onFinalize: () => {
       isDragging.set(false);
+      lastPointerCell.value = null;
       runOnJS(handleFinalize)();
     },
   });

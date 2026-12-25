@@ -271,6 +271,11 @@ export default function PlayScreen() {
         <GameText variant="caption" color={palette.coral} align="center">
           {hint}
         </GameText>
+      ) : gameState?.selectedConnection.cells.length ? (
+        <GameText variant="caption" color={palette.cyan} align="center">
+          {gameState.selectedConnection.cells.length} linked ·{' '}
+          {gameState.selectedConnection.cells.length >= 3 ? 'release to clear' : 'keep connecting'}
+        </GameText>
       ) : null}
 
       <View style={styles.boosterWrap}>
