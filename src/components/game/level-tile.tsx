@@ -4,6 +4,7 @@ import { GameText } from '@/components/ui/game-text';
 import { StarRow } from '@/components/ui/star-row';
 import type { LevelDefinition } from '@/game/types';
 import { palette, radii, spacing } from '@/theme';
+import { usePressGuard } from '@/hooks/use-press-guard';
 
 type LevelTileProps = {
   level: LevelDefinition;
@@ -22,12 +23,13 @@ export function LevelTile({
   highScore = 0,
   onPress,
 }: LevelTileProps) {
+  const guardedOnPress = usePressGuard(onPress);
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`Level ${level.id} ${level.name}`}
       disabled={!unlocked}
-      onPress={onPress}
+      onPress={guardedOnPress}
       style={[styles.tile, !unlocked && styles.locked, completed && styles.completed]}
     >
       <GameText variant="caption" color={unlocked ? palette.cyan : palette.textMuted}>

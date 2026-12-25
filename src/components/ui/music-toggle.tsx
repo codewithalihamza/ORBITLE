@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { syncGameplayMusic } from '@/services';
 import { usePuzzleStore, useSettingsStore } from '@/store';
 import { palette, radii } from '@/theme';
+import { usePressGuard } from '@/hooks/use-press-guard';
 
 type MusicToggleProps = {
   compact?: boolean;
@@ -12,16 +13,17 @@ export function MusicToggle({ compact = false }: MusicToggleProps) {
   const musicEnabled = useSettingsStore((state) => state.musicEnabled);
   const setMusicEnabled = useSettingsStore((state) => state.setMusicEnabled);
   const muted = !musicEnabled;
+  const guardedOnPress = usePressGuard(() => {
+    setMusicEnabled(!musicEnabled);
+    void syncGameplayMusic(usePuzzleStore.getState().isPaused);
+  });
 
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={muted ? 'Unmute background music' : 'Mute background music'}
       accessibilityState={{ selected: !muted }}
-      onPress={() => {
-        setMusicEnabled(!musicEnabled);
-        void syncGameplayMusic(usePuzzleStore.getState().isPaused);
-      }}
+      onPress={guardedOnPress}
       style={[styles.base, compact && styles.compact]}
     >
       <View style={[styles.note, muted && styles.noteMuted]} />

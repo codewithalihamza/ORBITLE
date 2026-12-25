@@ -3,6 +3,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 
 import { useSettingsStore } from '@/store';
+import { usePressGuard } from '@/hooks/use-press-guard';
 import { gradients, motion, palette, radii, shadows } from '@/theme';
 
 type IconButtonProps = {
@@ -14,6 +15,7 @@ const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
 export function IconButton({ accessibilityLabel, onPress }: IconButtonProps) {
   const reducedMotion = useSettingsStore((state) => state.reducedMotion);
+  const guardedOnPress = usePressGuard(onPress);
   const scale = useSharedValue(1);
 
   const animatedStyle = useAnimatedStyle(() => ({
@@ -24,7 +26,7 @@ export function IconButton({ accessibilityLabel, onPress }: IconButtonProps) {
     <AnimatedPressable
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
-      onPress={onPress}
+      onPress={guardedOnPress}
       onPressIn={() => {
         if (!reducedMotion) {
           scale.set(withSpring(motion.pressScale, motion.spring));

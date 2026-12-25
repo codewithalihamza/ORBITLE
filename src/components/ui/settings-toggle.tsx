@@ -2,6 +2,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { GameText } from '@/components/ui/game-text';
 import { palette, radii, spacing } from '@/theme';
+import { usePressGuard } from '@/hooks/use-press-guard';
 
 type SettingsToggleProps = {
   label: string;
@@ -11,13 +12,14 @@ type SettingsToggleProps = {
 };
 
 export function SettingsToggle({ label, description, value, onValueChange }: SettingsToggleProps) {
+  const guardedOnPress = usePressGuard(() => onValueChange(!value));
   return (
     <Pressable
       accessibilityRole="switch"
       accessibilityLabel={label}
       accessibilityHint={description}
       accessibilityState={{ checked: value }}
-      onPress={() => onValueChange(!value)}
+      onPress={guardedOnPress}
       style={styles.row}
     >
       <View style={styles.copy}>

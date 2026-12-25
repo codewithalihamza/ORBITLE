@@ -235,7 +235,7 @@ export default function PlayScreen() {
         </View>
       </View>
 
-      <GameCard style={styles.objectiveCard}>
+      <GameCard style={styles.objectiveCard} contentStyle={styles.objectiveCardContent}>
         <GameText variant="caption" color={palette.cyan}>
           {level.difficulty.toUpperCase()} · {level.colors.length} colors
         </GameText>
@@ -246,13 +246,17 @@ export default function PlayScreen() {
           );
           return (
             <View key={objective.id} style={styles.objectiveBlock}>
-              <GameText variant="body">{objectiveLabel(objective)}</GameText>
+              <View style={styles.objectiveLabelRow}>
+                <GameText variant="caption" style={styles.objectiveLabel}>
+                  {objectiveLabel(objective)}
+                </GameText>
+                <GameText variant="caption" color={palette.textMuted}>
+                  {objective.progress} / {objective.target}
+                </GameText>
+              </View>
               <View style={styles.progressTrack}>
                 <View style={[styles.progressFill, { width: `${Math.round(ratio * 100)}%` }]} />
               </View>
-              <GameText variant="caption" color={palette.textMuted}>
-                {objective.progress} / {objective.target}
-              </GameText>
             </View>
           );
         })}
@@ -347,7 +351,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     flexWrap: 'wrap',
     gap: spacing.sm,
-    marginBottom: spacing.sm,
+    marginBottom: spacing.xs,
   },
   headerActions: {
     flexDirection: 'row',
@@ -359,14 +363,26 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.sm,
   },
   objectiveCard: {
-    gap: spacing.sm,
-    marginBottom: spacing.md,
+    marginBottom: spacing.sm,
   },
-  objectiveBlock: {
+  objectiveCardContent: {
+    padding: spacing.sm,
     gap: spacing.xs,
   },
+  objectiveBlock: {
+    gap: 3,
+  },
+  objectiveLabelRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.xs,
+  },
+  objectiveLabel: {
+    flex: 1,
+  },
   progressTrack: {
-    height: 10,
+    height: 6,
     borderRadius: radii.pill,
     backgroundColor: 'rgba(255,255,255,0.08)',
     overflow: 'hidden',
@@ -381,7 +397,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   boosterWrap: {
-    marginTop: spacing.sm,
+    marginTop: spacing.xs,
     zIndex: 2,
   },
   footerRow: {

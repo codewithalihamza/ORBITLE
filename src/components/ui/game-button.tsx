@@ -5,6 +5,7 @@ import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-na
 import { GameText } from '@/components/ui/game-text';
 import { playFeedback } from '@/services';
 import { useSettingsStore } from '@/store';
+import { usePressGuard } from '@/hooks/use-press-guard';
 import { gradients, motion, palette, radii, shadows, spacing } from '@/theme';
 
 type GameButtonVariant = 'primary' | 'secondary' | 'daily' | 'gold' | 'ghost';
@@ -39,6 +40,10 @@ export function GameButton({
   accessibilityLabel,
 }: GameButtonProps) {
   const reducedMotion = useSettingsStore((state) => state.reducedMotion);
+  const guardedOnPress = usePressGuard(() => {
+    playFeedback('tap');
+    onPress();
+  });
   const scale = useSharedValue(1);
   const sizing = SIZE_STYLES[size];
 
@@ -69,10 +74,7 @@ export function GameButton({
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? label}
       disabled={disabled}
-      onPress={() => {
-        playFeedback('tap');
-        onPress();
-      }}
+      onPress={guardedOnPress}
       onPressIn={() => {
         if (!reducedMotion) {
           scale.set(withSpring(motion.pressScale, motion.spring));

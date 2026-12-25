@@ -1,8 +1,10 @@
 import { Pressable, StyleSheet, View } from 'react-native';
+import type { ReactNode } from 'react';
 
 import { GameText } from '@/components/ui/game-text';
 import { BOOSTERS, type BoosterId } from '@/game/boosters';
 import { palette, radii, spacing } from '@/theme';
+import { usePressGuard } from '@/hooks/use-press-guard';
 
 type BoosterBarProps = {
   counts: Record<BoosterId, number>;
@@ -21,11 +23,10 @@ export function BoosterBar({ counts, targeting, disabled = false, onPress }: Boo
         const count = counts[id] ?? 0;
         const active = targeting === id;
         return (
-          <Pressable
+          <BoosterButton
             key={id}
-            accessibilityRole="button"
-            accessibilityLabel={`${booster.name}, ${count} left`}
             disabled={disabled}
+            accessibilityLabel={`${booster.name}, ${count} left`}
             onPress={() => onPress(id)}
             style={[styles.chip, active && styles.active, (disabled || count <= 0) && styles.dim]}
           >
@@ -42,10 +43,37 @@ export function BoosterBar({ counts, targeting, disabled = false, onPress }: Boo
             >
               {booster.cost} coins
             </GameText>
-          </Pressable>
+          </BoosterButton>
         );
       })}
     </View>
+  );
+}
+
+function BoosterButton({
+  accessibilityLabel,
+  disabled,
+  onPress,
+  style,
+  children,
+}: {
+  accessibilityLabel: string;
+  disabled: boolean;
+  onPress: () => void;
+  style: object;
+  children: ReactNode;
+}) {
+  const guardedOnPress = usePressGuard(onPress);
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
+      disabled={disabled}
+      onPress={guardedOnPress}
+      style={style}
+    >
+      {children}
+    </Pressable>
   );
 }
 
@@ -56,7 +84,7 @@ const styles = StyleSheet.create({
   },
   chip: {
     flex: 1,
-    minHeight: 72,
+    minHeight: 64,
     borderRadius: radii.md,
     borderWidth: 1,
     borderColor: palette.line,

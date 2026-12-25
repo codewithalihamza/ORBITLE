@@ -18,6 +18,7 @@ import { playFeedback } from '@/services';
 import { isLowMemoryDevice } from '@/services/device-profile';
 import { useProgressStore } from '@/store';
 import { palette, spacing } from '@/theme';
+import { usePressGuard } from '@/hooks/use-press-guard';
 
 export default function HomeScreen() {
   const router = useRouter();
@@ -46,6 +47,7 @@ export default function HomeScreen() {
   const orbSize = compact ? 54 : 68;
   const [walletOpen, setWalletOpen] = useState(false);
   const starCount = Object.values(starsByLevel).reduce((sum, value) => sum + value, 0);
+  const openHowTo = usePressGuard(() => router.push('/how-to-play'));
 
   useEffect(() => {
     if (hydrated) {
@@ -194,7 +196,7 @@ export default function HomeScreen() {
               disabled={!hydrated}
               onPress={() => router.push('/shop')}
             />
-            <Pressable onPress={() => router.push('/how-to-play')} style={styles.howTo}>
+            <Pressable onPress={openHowTo} style={styles.howTo}>
               <GameText variant="caption" color={palette.cyan} align="center">
                 How to play
               </GameText>
@@ -258,11 +260,11 @@ const styles = StyleSheet.create({
   },
   orbA: {
     top: '18%',
-    left: -8,
+    left: 0,
   },
   orbB: {
     top: '14%',
-    right: -6,
+    right: 0,
   },
   orbC: {
     top: '42%',

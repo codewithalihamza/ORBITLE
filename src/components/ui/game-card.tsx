@@ -3,15 +3,24 @@ import { Pressable, StyleSheet, View, type ViewStyle } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 
 import { gradients, palette, radii, shadows, spacing } from '@/theme';
+import { usePressGuard } from '@/hooks/use-press-guard';
 
 type GameCardProps = {
   children: ReactNode;
   onPress?: () => void;
   disabled?: boolean;
   style?: ViewStyle;
+  contentStyle?: ViewStyle;
 };
 
-export function GameCard({ children, onPress, disabled = false, style }: GameCardProps) {
+export function GameCard({
+  children,
+  onPress,
+  disabled = false,
+  style,
+  contentStyle,
+}: GameCardProps) {
+  const guardedOnPress = usePressGuard(onPress ?? noop);
   const content = (
     <LinearGradient
       colors={[...gradients.card]}
@@ -19,7 +28,7 @@ export function GameCard({ children, onPress, disabled = false, style }: GameCar
       end={{ x: 1, y: 1 }}
       style={styles.fill}
     >
-      <View style={styles.inner}>{children}</View>
+      <View style={[styles.inner, contentStyle]}>{children}</View>
     </LinearGradient>
   );
 
@@ -31,13 +40,15 @@ export function GameCard({ children, onPress, disabled = false, style }: GameCar
     <Pressable
       accessibilityRole="button"
       disabled={disabled}
-      onPress={onPress}
+      onPress={guardedOnPress}
       style={[styles.card, disabled && styles.disabled, style]}
     >
       {content}
     </Pressable>
   );
 }
+
+function noop() {}
 
 const styles = StyleSheet.create({
   card: {

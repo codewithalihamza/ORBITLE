@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 
 import { GameText } from '@/components/ui/game-text';
+import { usePressGuard } from '@/hooks/use-press-guard';
 import { gradients, palette, radii, shadows, spacing } from '@/theme';
 
 type HudChipProps = {
@@ -14,6 +15,7 @@ type HudChipProps = {
 };
 
 export function HudChip({ label, value, icon, onPress, accessibilityLabel }: HudChipProps) {
+  const guardedOnPress = usePressGuard(onPress ?? noop);
   const body = (
     <LinearGradient
       colors={[...gradients.hud]}
@@ -43,13 +45,15 @@ export function HudChip({ label, value, icon, onPress, accessibilityLabel }: Hud
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? `${label} ${value}`}
-      onPress={onPress}
+      onPress={guardedOnPress}
       style={styles.wrap}
     >
       {body}
     </Pressable>
   );
 }
+
+function noop() {}
 
 const styles = StyleSheet.create({
   wrap: {

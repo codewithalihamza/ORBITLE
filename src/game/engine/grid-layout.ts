@@ -38,7 +38,7 @@ export function createGridLayout(
     cellSize,
     originX,
     originY,
-    orbRadius: cellSize * 0.34,
+    orbRadius: cellSize * 0.43,
     gridWidth,
     gridHeight,
   };
