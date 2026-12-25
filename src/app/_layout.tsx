@@ -17,10 +17,6 @@ import { useProgressStore, usePuzzleStore, useSettingsStore } from '@/store';
 import { palette } from '@/theme';
 
 SplashScreen.preventAutoHideAsync();
-SplashScreen.setOptions({
-  duration: 400,
-  fade: true,
-});
 
 const navigationTheme = {
   ...DarkTheme,

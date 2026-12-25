@@ -46,6 +46,8 @@ export const PuzzleOrb = memo(function PuzzleOrb({
   special,
   tone,
 }: PuzzleOrbProps) {
+  const phase = phaseForId(id);
+
   const cx = useDerivedValue(() => {
     const from = fromSnapshot.value[id];
     const to = toSnapshot.value[id];
@@ -54,7 +56,7 @@ export const PuzzleOrb = memo(function PuzzleOrb({
     if (reducedMotion) {
       return baseX;
     }
-    const bob = Math.sin(clock.value / 900 + phaseForId(id)) * 2.4;
+    const bob = Math.sin(clock.value / 900 + phase) * 2.4;
     return baseX + (selected ? 0 : bob * 0.35);
   });
 
@@ -66,7 +68,7 @@ export const PuzzleOrb = memo(function PuzzleOrb({
     if (reducedMotion) {
       return baseY;
     }
-    const bob = Math.sin(clock.value / 760 + phaseForId(id)) * 3.2;
+    const bob = Math.sin(clock.value / 760 + phase) * 3.2;
     return baseY + bob;
   });
 
@@ -75,7 +77,7 @@ export const PuzzleOrb = memo(function PuzzleOrb({
     const to = toSnapshot.value[id];
     const mix = motionProgress.value;
     const travelScale = from && to ? from.scale + (to.scale - from.scale) * mix : 1;
-    const pulse = reducedMotion ? 1 : 1 + Math.sin(clock.value / 620 + phaseForId(id)) * 0.035;
+    const pulse = reducedMotion ? 1 : 1 + Math.sin(clock.value / 620 + phase) * 0.035;
     const selectedScale = selected ? 1.08 : 1;
     const isPopping = poppingIds.value.includes(id);
     const popScale = isPopping ? 1 - popProgress.value * 0.7 : 1;

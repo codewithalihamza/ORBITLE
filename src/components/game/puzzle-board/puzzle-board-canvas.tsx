@@ -203,9 +203,9 @@ function PuzzleBoardCanvasComponent({ size }: PuzzleBoardCanvasProps) {
     if (targetingBooster) {
       return;
     }
-    setResolvingMove(true);
     const result = commitSelection();
     if (result?.accepted) {
+      setResolvingMove(true);
       if (result.removedCount >= COMBO_CHAIN_LENGTH) {
         playFeedback('combo');
       } else {
