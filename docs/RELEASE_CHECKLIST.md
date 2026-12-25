@@ -17,7 +17,7 @@ Critical and high-priority issues found in this pass were fixed before this repo
 - An in-progress board is persisted and restored after a force close.
 - Play waits for saved progress before deciding that a level is locked.
 - Gameplay pauses when the app backgrounds.
-- The fail screen no longer shows dead ad buttons when ads are unavailable.
+- Reward buttons stay hidden when ads are unavailable.
 - A render error boundary keeps a crash from wiping the session UI.
 
 ## What shipped in this QA pass
@@ -54,9 +54,9 @@ The app constants configure:
 
 Changing native AdMob configuration requires a new EAS build; an OTA update cannot add the native module.
 
-### Firebase Analytics
+### Analytics
 
-Gameplay now emits these events through `src/services/analytics`:
+Gameplay tracks these events locally through `src/services/analytics`:
 
 - `first_open`
 - `tutorial_started`
@@ -73,22 +73,17 @@ Privacy rules:
 - No account, email, phone, advertising ID, precise location, or contact fields
 - Event params are limited to level id, stars, daily flag, resume flag, reward kind, and session counters
 - Email-like strings and blocked personal keys are dropped before send
-- Firebase stays off until `google-services.json` / `GoogleService-Info.plist` are present **and** `EXPO_PUBLIC_FIREBASE_ENABLED=true`
+- Firebase Analytics is not configured for this release and needs no environment variable or Google Services file.
 
-`first_open` is recorded locally on the first launch. When native Firebase is enabled, the SDK also collects the reserved `first_open` event automatically.
+`first_open` and session state are recorded locally. These events are not sent to a remote analytics service.
 
 ## Metric tracking plan
 
-These metrics are available from Firebase Analytics plus Play Console after Firebase is enabled. The app does not build a custom analytics backend.
+Firebase reports are not configured. Play Console still provides store and Android vitals reporting; the app's gameplay event metrics stay local.
 
 | Metric | How it is measured |
 | --- | --- |
-| Daily active users | Firebase `session_started` / automatic `session_start` |
-| Levels completed per session | `level_completed.session_levels_completed` |
-| Level failure rates | `level_failed` divided by `level_started` |
-| Day 1 retention | Firebase retention from first open + return on day 1 |
-| Day 7 retention | Firebase retention from first open + return on day 7 |
-| Rewarded ad opt-in rate | `rewarded_ad_completed` / `rewarded_ad_offered` |
+| Store installs and listing performance | Google Play Console acquisition and store listing reports |
 | Crashes | Play Console Android vitals; in-app error boundary for JS render failures |
 | App performance | Play Console Android vitals (slow start, frozen frames, ANRs) |
 
@@ -122,26 +117,19 @@ Web playthrough on 24 December 2026:
 - [ ] Install a release or internal-track build on a low-memory Android phone
 - [ ] Cold start with airplane mode on; confirm home, play, shop, and daily still work
 - [ ] Play level 1, background the app, resume, then force-close and reopen the same level
-- [ ] Fail a level and confirm **Try again** works with no ad buttons
+- [ ] Fail a level and confirm retry and opt-in rewarded offers work
 - [ ] Claim the login gift twice on the same local date; the second claim must be blocked
 - [ ] Clear the daily puzzle once; the daily coin reward must not pay twice
 - [ ] Rotate through a small screen and a large screen; the board and HUD must stay usable
 - [ ] Play for 20+ minutes and confirm the app stays responsive
 - [ ] Confirm Play Console shows the package `com.orbitle.game` and a privacy policy URL
-- [ ] After the first publish, enable ads only in a new EAS native build
-
-## Firebase enablement, later
-
-1. Create a Firebase project and Android app for `com.orbitle.game`.
-2. Download `google-services.json` into the repo root. Do not commit it if the team treats it as secret.
-3. Set `EXPO_PUBLIC_FIREBASE_ENABLED=true` in EAS.
-4. Rebuild natively. Then confirm DebugView shows the events listed above.
-5. In Firebase / Google Analytics, disable advertising ID collection if the console still offers it. The app never sends a custom advertising ID.
+- [ ] In Play Console, declare that the app contains ads
+- [ ] Complete Data safety, target audience, and content rating declarations
 
 ## Remaining risks
 
 - Device QA on physical Android hardware is still outstanding.
-- Firebase events will not appear in the console until the native Firebase files and flag are added.
+- Gameplay event metrics are local only; Firebase Analytics is not configured.
 - Crash and performance dashboards for the first store build come from Play Console, not an in-app Crashlytics SDK.
 - `runtimeVersion` is still unset, so EAS Update targeting is not ready. This does not block a first store binary.
 

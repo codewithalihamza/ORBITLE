@@ -1,17 +1,8 @@
-import fs from 'node:fs';
-import path from 'node:path';
-
 import type { ConfigContext, ExpoConfig } from 'expo/config';
 
 import admobConfig from './src/config/admob.json';
 
 const adsEnabled = admobConfig.enabled;
-
-const googleServicesAndroid = path.resolve(__dirname, 'google-services.json');
-const googleServicesIos = path.resolve(__dirname, 'GoogleService-Info.plist');
-const firebaseFilesPresent =
-  fs.existsSync(googleServicesAndroid) || fs.existsSync(googleServicesIos);
-const firebaseEnabled = process.env.EXPO_PUBLIC_FIREBASE_ENABLED === 'true' && firebaseFilesPresent;
 
 const plugins: ExpoConfig['plugins'] = [
   'expo-router',
@@ -45,11 +36,8 @@ if (adsEnabled) {
   ]);
 }
 
-if (firebaseEnabled) {
-  plugins.push('@react-native-firebase/app');
-}
-
 export default ({ config }: ConfigContext): ExpoConfig => ({
+  owner: 'baawaai',
   name: 'ORBITLE',
   slug: 'orbitle',
   version: '1.0.0',
@@ -61,11 +49,9 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   ios: {
     icon: './assets/images/orbitle-app-logo.png',
     supportsTablet: false,
-    googleServicesFile: fs.existsSync(googleServicesIos) ? './GoogleService-Info.plist' : undefined,
   },
   android: {
     package: 'com.orbitle.game',
-    googleServicesFile: fs.existsSync(googleServicesAndroid) ? './google-services.json' : undefined,
     adaptiveIcon: {
       backgroundColor: '#0C0828',
       foregroundImage: './assets/images/orbitle-adaptive-foreground.png',
@@ -85,11 +71,11 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   },
   extra: {
     ...config?.extra,
+    eas: {
+      projectId: '86092bde-074c-4376-adde-4c9a24f773f1',
+    },
     ads: {
       enabled: adsEnabled,
-    },
-    firebase: {
-      enabled: firebaseEnabled,
     },
     admob: {
       androidAppId: adsEnabled ? admobConfig.appIds.android : '',

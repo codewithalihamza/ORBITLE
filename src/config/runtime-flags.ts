@@ -4,9 +4,6 @@ type RuntimeExtra = {
   ads?: {
     enabled?: boolean;
   };
-  firebase?: {
-    enabled?: boolean;
-  };
 };
 
 function extra(): RuntimeExtra {
@@ -18,5 +15,5 @@ export function areAdsEnabled(): boolean {
 }
 
 export function isFirebaseNativeEnabled(): boolean {
-  return extra().firebase?.enabled === true;
+  return false;
 }

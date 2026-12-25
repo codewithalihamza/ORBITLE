@@ -1,5 +1,4 @@
 const adsEnabled = require('./src/config/admob.json').enabled;
-const firebaseEnabled = process.env.EXPO_PUBLIC_FIREBASE_ENABLED === 'true';
 
 module.exports = {
   dependencies: {
@@ -13,21 +12,17 @@ module.exports = {
             },
           },
         }),
-    ...(firebaseEnabled
-      ? {}
-      : {
-          '@react-native-firebase/app': {
-            platforms: {
-              android: null,
-              ios: null,
-            },
-          },
-          '@react-native-firebase/analytics': {
-            platforms: {
-              android: null,
-              ios: null,
-            },
-          },
-        }),
+    '@react-native-firebase/app': {
+      platforms: {
+        android: null,
+        ios: null,
+      },
+    },
+    '@react-native-firebase/analytics': {
+      platforms: {
+        android: null,
+        ios: null,
+      },
+    },
   },
 };
