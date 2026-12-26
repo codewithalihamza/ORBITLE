@@ -35,3 +35,5 @@ Then press `a` for Android.
 ## Project layout
 
 Routes live in `src/app`. Game code lives under `src/game`, with shared UI in `src/components`, state in `src/store`, and persistence in `src/services`.
+
+## Licence: Ali Hamza
