@@ -64,5 +64,12 @@
     "format:check": "prettier --check .",
     "postinstall": "npx setup-skia-web public"
   },
+  "expo": {
+    "autolinking": {
+      "android": {
+        "buildFromSource": [".*"]
+      }
+    }
+  },
   "private": true
 }

@@ -9,13 +9,23 @@
     },
     "preview": {
       "distribution": "internal",
+      "env": {
+        "GRADLE_OPTS": "-Dorg.gradle.jvmargs=\"-Xmx2g -XX:MaxMetaspaceSize=512m\" -Dorg.gradle.parallel=false -Dorg.gradle.workers.max=1 -Dorg.gradle.daemon=false",
+        "CMAKE_BUILD_PARALLEL_LEVEL": "1"
+      },
       "android": {
+        "resourceClass": "medium",
         "buildType": "apk"
       }
     },
     "production": {
       "autoIncrement": true,
+      "env": {
+        "GRADLE_OPTS": "-Dorg.gradle.jvmargs=\"-Xmx2g -XX:MaxMetaspaceSize=512m\" -Dorg.gradle.parallel=false -Dorg.gradle.workers.max=1 -Dorg.gradle.daemon=false",
+        "CMAKE_BUILD_PARALLEL_LEVEL": "1"
+      },
       "android": {
+        "resourceClass": "medium",
         "buildType": "app-bundle"
       }
     }
