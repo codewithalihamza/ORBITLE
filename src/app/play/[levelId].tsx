@@ -16,6 +16,7 @@ import { BOOSTERS, isTargetingBooster, type BoosterId } from '@/game/boosters';
 import { objectiveLabel } from '@/game/data/puzzle-config';
 import { cloneGameState } from '@/game/engine/session';
 import { useBoardSize, useGameSession, useGameplayAudio, useStoresHydrated } from '@/game/hooks';
+import { getOrbTheme } from '@/game/themes';
 import { playFeedback } from '@/services';
 import { trackLevelCompleted, trackLevelFailed } from '@/services/analytics';
 import { starsForClear } from '@/game/progression';
@@ -52,6 +53,8 @@ export default function PlayScreen() {
   const resolvedMode = Array.isArray(mode) ? mode[0] : mode;
   const isDailyChallenge = resolvedMode === 'daily';
   const hydrated = useStoresHydrated();
+  const selectedThemeId = useProgressStore((state) => state.selectedThemeId);
+  const { tones } = getOrbTheme(selectedThemeId);
   const [focused, setFocused] = useState(true);
   const { level, unlocked } = useGameSession(resolvedLevelId, isDailyChallenge);
   const maxBoardSize = useBoardSize();
@@ -273,6 +276,10 @@ export default function PlayScreen() {
           {level.difficulty.toUpperCase()} · {level.colors.length} colors
         </GameText>
         {objectives.map((objective) => {
+          const tone =
+            objective.kind === 'collectColor' && objective.color
+              ? tones[objective.color]
+              : undefined;
           const ratio = Math.min(
             1,
             objective.target > 0 ? objective.progress / objective.target : 0,
@@ -280,6 +287,14 @@ export default function PlayScreen() {
           return (
             <View key={objective.id} style={styles.objectiveBlock}>
               <View style={styles.objectiveLabelRow}>
+                {tone && (
+                  <View
+                    style={[
+                      styles.objectiveOrb,
+                      { backgroundColor: tone.mid, borderColor: tone.core },
+                    ]}
+                  />
+                )}
                 <GameText variant="caption" style={styles.objectiveLabel}>
                   {objectiveLabel(objective)}
                 </GameText>
@@ -474,6 +489,12 @@ const styles = StyleSheet.create({
   },
   objectiveLabel: {
     flex: 1,
+  },
+  objectiveOrb: {
+    width: 12,
+    height: 12,
+    borderRadius: 6,
+    borderWidth: 1,
   },
   progressTrack: {
     height: 6,
