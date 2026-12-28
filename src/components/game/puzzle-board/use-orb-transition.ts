@@ -1,8 +1,9 @@
-/* eslint-disable react-hooks/immutability, react-hooks/set-state-in-effect -- Reanimated shared values are updated from layout effects here. */
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Easing, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
+/* eslint-disable react-hooks/immutability -- Reanimated shared values are updated from layout effects here. */
+import { useCallback, useMemo, useRef, useState, useLayoutEffect } from 'react';
+import { Easing, runOnJS, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
 
 import { cellCenter, type GridLayout } from '@/game/engine/grid-layout';
+import { usePuzzleStore } from '@/store/puzzle-store';
 import type { Board, CellPosition, OrbColor } from '@/game/types';
 
 export type OrbSprite = {
@@ -86,19 +87,24 @@ export function useOrbTransition(board: Board, layout: GridLayout, reducedMotion
     setBurstSprites([]);
   }, []);
 
-  useEffect(() => {
-    syncStatic();
-  }, [layout, reducedMotion, syncStatic]);
+  const previousLayout = useRef(layout);
+  const finishTransition = useCallback(() => {
+    if (usePuzzleStore.getState().gameState?.board === board)
+      usePuzzleStore.getState().setResolvingMove(false);
+  }, [board]);
 
-  useEffect(() => {
-    if (reducedMotion) {
+  useLayoutEffect(() => {
+    if (reducedMotion || previousLayout.current !== layout) {
       syncStatic();
       previousBoard.current = board;
+      previousLayout.current = layout;
+      finishTransition();
       return;
     }
 
     const previous = previousBoard.current;
     if (previous === board) {
+      syncStatic();
       return;
     }
 
@@ -116,7 +122,7 @@ export function useOrbTransition(board: Board, layout: GridLayout, reducedMotion
         const target = cellCenter(layout, { row: sprite.row, col: sprite.col });
         from[sprite.id] = {
           x: target.x,
-          y: target.y - layout.cellSize * 1.25,
+          y: layout.originY - layout.cellSize * (board.rows - sprite.row),
           opacity: 0,
           scale: 0.85,
         };
@@ -130,31 +136,31 @@ export function useOrbTransition(board: Board, layout: GridLayout, reducedMotion
     popProgress.value = 0;
     setBurstSprites(removed);
 
-    progress.value = withTiming(1, {
-      duration: 220,
-      easing: Easing.out(Easing.cubic),
-    });
+    progress.value = withDelay(
+      removed.length ? 140 : 0,
+      withTiming(
+        1,
+        {
+          duration: 240,
+          easing: Easing.out(Easing.back(1.08)),
+        },
+        (finished) => {
+          if (finished) runOnJS(finishTransition)();
+        },
+      ),
+    );
     popProgress.value = withDelay(
       20,
       withTiming(1, { duration: 140, easing: Easing.in(Easing.cubic) }, (finished) => {
-        if (finished) {
-          poppingIds.value = [];
-        }
+        if (finished) runOnJS(clearBurst)();
       }),
     );
 
-    const burstTimer = globalThis.setTimeout(() => {
-      clearBurst();
-    }, 180);
-
     previousBoard.current = board;
-
-    return () => {
-      globalThis.clearTimeout(burstTimer);
-    };
   }, [
     board,
     clearBurst,
+    finishTransition,
     fromSnapshot,
     layout,
     poppingIds,
@@ -173,6 +179,7 @@ export function useOrbTransition(board: Board, layout: GridLayout, reducedMotion
 
   return {
     sprites: renderSprites,
+    bursts: reducedMotion ? [] : burstSprites.slice(0, 12),
     progress,
     popProgress,
     poppingIds,

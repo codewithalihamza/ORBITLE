@@ -10,8 +10,11 @@ type LevelTileProps = {
   level: LevelDefinition;
   unlocked: boolean;
   completed: boolean;
+  current?: boolean;
+  chapterName?: string;
   stars: number;
   highScore?: number;
+  height?: number;
   onPress: () => void;
 };
 
@@ -19,8 +22,11 @@ export function LevelTile({
   level,
   unlocked,
   completed,
+  current = false,
+  chapterName,
   stars,
   highScore = 0,
+  height = 216,
   onPress,
 }: LevelTileProps) {
   const guardedOnPress = usePressGuard(onPress);
@@ -28,17 +34,29 @@ export function LevelTile({
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`Level ${level.id} ${level.name}`}
+      accessibilityState={{ disabled: !unlocked, selected: current }}
       disabled={!unlocked}
       onPress={guardedOnPress}
-      style={[styles.tile, !unlocked && styles.locked, completed && styles.completed]}
+      style={[
+        styles.tile,
+        { height },
+        !unlocked && styles.locked,
+        completed && styles.completed,
+        current && styles.current,
+      ]}
     >
       <GameText variant="caption" color={unlocked ? palette.cyan : palette.textMuted}>
-        {unlocked ? level.id : 'LOCK'}
+        {unlocked ? `${current ? 'PLAY | ' : ''}${level.id}` : 'LOCK'}
       </GameText>
-      <GameText variant="hud" align="center">
+      <GameText variant="hud" align="center" numberOfLines={2}>
         {level.name}
       </GameText>
       <StarRow stars={stars} />
+      {chapterName ? (
+        <GameText variant="caption" color={palette.textMuted} align="center">
+          {chapterName}
+        </GameText>
+      ) : null}
       <View style={styles.meta}>
         <GameText variant="caption" color={palette.textMuted} align="center">
           {highScore > 0
@@ -66,6 +84,7 @@ const styles = StyleSheet.create({
   locked: {
     opacity: 0.45,
   },
+  current: { borderColor: palette.cyan, backgroundColor: palette.nebula, borderWidth: 2 },
   completed: {
     borderColor: palette.gold,
   },

@@ -1,6 +1,7 @@
-import { createAudioPlayer, setAudioModeAsync, type AudioPlayer } from 'expo-audio';
+import { createAudioPlayer, type AudioPlayer } from 'expo-audio';
 import * as Haptics from 'expo-haptics';
 
+import { ensureAudioSession, isAudioActive } from './audio-session';
 import { useSettingsStore } from '@/store/settings-store';
 
 export type FeedbackCue =
@@ -33,25 +34,9 @@ const SOUND_SOURCES: Record<SoundCue, number> = {
 };
 
 const players = new Map<SoundCue, AudioPlayer>();
-let audioReady = false;
 let lastConnectionSoundAt = 0;
-
-async function ensureAudio(): Promise<void> {
-  if (audioReady) {
-    return;
-  }
-
-  try {
-    await setAudioModeAsync({
-      playsInSilentMode: true,
-      shouldPlayInBackground: false,
-      interruptionMode: 'mixWithOthers',
-    });
-    audioReady = true;
-  } catch {
-    audioReady = false;
-  }
-}
+let lastHapticAt = 0;
+let generation = 0;
 
 function playerFor(cue: SoundCue): AudioPlayer | null {
   const existing = players.get(cue);
@@ -69,7 +54,7 @@ function playerFor(cue: SoundCue): AudioPlayer | null {
 }
 
 async function playSound(cue: FeedbackCue, chainLength: number): Promise<void> {
-  if (!useSettingsStore.getState().soundEnabled) {
+  if (!isAudioActive() || !useSettingsStore.getState().soundEnabled) {
     return;
   }
 
@@ -91,14 +76,27 @@ async function playSound(cue: FeedbackCue, chainLength: number): Promise<void> {
           : cue === 'connection' && chainLength === 3
             ? 'connection2'
             : cue;
-  await ensureAudio();
+  const currentGeneration = generation;
+  await ensureAudioSession();
+  if (currentGeneration !== generation || !isAudioActive()) return;
   const player = playerFor(soundCue);
   if (!player) {
     return;
   }
 
   try {
+    player.volume = useSettingsStore.getState().soundVolume;
     await player.seekTo(0);
+    if (
+      currentGeneration !== generation ||
+      !isAudioActive() ||
+      !useSettingsStore.getState().soundEnabled
+    )
+      return;
+    const sounding = [...players.values()].filter(
+      (candidate) => candidate !== player && candidate.playing,
+    );
+    if (sounding.length >= 3) sounding[0]?.pause();
     player.play();
   } catch {
     // Playback can fail on web autoplay policies; gameplay should continue.
@@ -106,10 +104,13 @@ async function playSound(cue: FeedbackCue, chainLength: number): Promise<void> {
 }
 
 async function playHaptic(cue: FeedbackCue): Promise<void> {
-  if (!useSettingsStore.getState().hapticsEnabled) {
+  if (!isAudioActive() || !useSettingsStore.getState().hapticsEnabled) {
     return;
   }
 
+  const now = Date.now();
+  if ((cue === 'connection' || cue === 'orbSelect') && now - lastHapticAt < 70) return;
+  lastHapticAt = now;
   try {
     if (cue === 'moveSuccess' || cue === 'reward' || cue === 'levelComplete') {
       await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
@@ -136,4 +137,27 @@ async function playHaptic(cue: FeedbackCue): Promise<void> {
 export function playFeedback(cue: FeedbackCue, chainLength = 0): void {
   void playSound(cue, chainLength);
   void playHaptic(cue);
+}
+
+export function preloadFeedback(): void {
+  const currentGeneration = generation;
+  void ensureAudioSession().then(() => {
+    if (currentGeneration !== generation) return;
+    for (const cue of Object.keys(SOUND_SOURCES) as SoundCue[]) playerFor(cue);
+  });
+}
+
+export function silenceFeedback(): void {
+  generation += 1;
+  for (const player of players.values()) player.pause();
+}
+
+export function releaseFeedback(): void {
+  generation += 1;
+  for (const player of players.values()) player.remove();
+  players.clear();
+}
+
+export function syncFeedbackVolume(): void {
+  for (const player of players.values()) player.volume = useSettingsStore.getState().soundVolume;
 }

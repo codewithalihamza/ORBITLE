@@ -1,17 +1,22 @@
+import Constants from 'expo-constants';
 import { useRouter } from 'expo-router';
 import { Alert, ScrollView, StyleSheet, View } from 'react-native';
 
 import { GameButton } from '@/components/ui/game-button';
 import { GameText } from '@/components/ui/game-text';
 import { Screen } from '@/components/ui/screen';
+import { VolumeControl } from '@/components/ui/volume-control';
 import { SettingsToggle } from '@/components/ui/settings-toggle';
 import { goBackOrHome } from '@/game/navigation';
-import { syncGameplayMusic } from '@/services';
 import { useProgressStore, usePuzzleStore, useSettingsStore } from '@/store';
 import { palette, spacing } from '@/theme';
 
 export default function SettingsScreen() {
   const router = useRouter();
+  const musicVolume = useSettingsStore((state) => state.musicVolume);
+  const soundVolume = useSettingsStore((state) => state.soundVolume);
+  const setMusicVolume = useSettingsStore((state) => state.setMusicVolume);
+  const setSoundVolume = useSettingsStore((state) => state.setSoundVolume);
   const soundEnabled = useSettingsStore((state) => state.soundEnabled);
   const musicEnabled = useSettingsStore((state) => state.musicEnabled);
   const hapticsEnabled = useSettingsStore((state) => state.hapticsEnabled);
@@ -31,7 +36,11 @@ export default function SettingsScreen() {
         {
           text: 'Reset',
           style: 'destructive',
-          onPress: () => resetProgress(),
+          onPress: () => {
+            usePuzzleStore.getState().endPuzzle();
+            resetProgress();
+            router.replace('/');
+          },
         },
       ],
     );
@@ -60,7 +69,6 @@ export default function SettingsScreen() {
             value={soundEnabled}
             onValueChange={(value) => {
               setSoundEnabled(value);
-              void syncGameplayMusic(usePuzzleStore.getState().isPaused);
             }}
           />
           <SettingsToggle
@@ -69,7 +77,6 @@ export default function SettingsScreen() {
             value={musicEnabled}
             onValueChange={(value) => {
               setMusicEnabled(value);
-              void syncGameplayMusic(usePuzzleStore.getState().isPaused);
             }}
           />
           <SettingsToggle
@@ -86,6 +93,16 @@ export default function SettingsScreen() {
           />
         </View>
 
+        <VolumeControl label="Music volume" value={musicVolume} onChange={setMusicVolume} />
+        <VolumeControl label="Effects volume" value={soundVolume} onChange={setSoundVolume} />
+        <GameButton
+          label="How to play"
+          variant="secondary"
+          onPress={() => router.push('/how-to-play')}
+        />
+        <GameText variant="caption" color={palette.textMuted} align="center">
+          ORBITLE | {Constants.expoConfig?.version ?? '1.0.0'}
+        </GameText>
         <View style={styles.footer}>
           <GameButton label="Reset progress" variant="secondary" onPress={confirmReset} />
         </View>

@@ -1,3 +1,4 @@
+import { isCampaignLevelId } from '@/game/data/levels';
 import { sanitizeInventory, type BoosterInventory } from '@/game/boosters';
 import { createDailyRewardState, type DailyRewardState } from '@/game/daily';
 import { clampCoins, STARTING_COINS } from '@/game/economy';
@@ -66,7 +67,10 @@ export function restoreProgressSnapshot(saved: unknown): PersistedProgressSnapsh
     ? Object.fromEntries(
         Object.entries(saved.starsByLevel).filter(
           (entry): entry is [string, number] =>
-            typeof entry[1] === 'number' && Number.isFinite(entry[1]),
+            isCampaignLevelId(entry[0]) &&
+            typeof entry[1] === 'number' &&
+            Number.isFinite(entry[1]) &&
+            entry[1] >= 0,
         ),
       )
     : fallback.starsByLevel;
@@ -74,7 +78,10 @@ export function restoreProgressSnapshot(saved: unknown): PersistedProgressSnapsh
     ? Object.fromEntries(
         Object.entries(saved.scoresByLevel).filter(
           (entry): entry is [string, number] =>
-            typeof entry[1] === 'number' && Number.isFinite(entry[1]),
+            isCampaignLevelId(entry[0]) &&
+            typeof entry[1] === 'number' &&
+            Number.isFinite(entry[1]) &&
+            entry[1] >= 0,
         ),
       )
     : fallback.scoresByLevel;
@@ -82,7 +89,9 @@ export function restoreProgressSnapshot(saved: unknown): PersistedProgressSnapsh
     .filter(([, stars]) => stars > 0)
     .map(([levelId]) => levelId);
   const completedLevelIds = Array.isArray(saved.completedLevelIds)
-    ? saved.completedLevelIds.filter((levelId): levelId is string => typeof levelId === 'string')
+    ? saved.completedLevelIds.filter(
+        (levelId): levelId is string => typeof levelId === 'string' && isCampaignLevelId(levelId),
+      )
     : completedFromStars;
   const unlockedThemeIds = sanitizeUnlockedThemes(
     Array.isArray(saved.unlockedThemeIds) ? saved.unlockedThemeIds : fallback.unlockedThemeIds,
@@ -93,7 +102,12 @@ export function restoreProgressSnapshot(saved: unknown): PersistedProgressSnapsh
     isThemeUnlocked(unlockedThemeIds, saved.selectedThemeId)
       ? saved.selectedThemeId
       : DEFAULT_ORB_THEME_ID;
-  const lastPlayedLevelId = asString(saved.lastPlayedLevelId) ?? fallback.lastPlayedLevelId;
+  const lastPlayedLevelId =
+    typeof saved.lastPlayedLevelId === 'string' &&
+    isCampaignLevelId(saved.lastPlayedLevelId) &&
+    Number(saved.lastPlayedLevelId) <= clampUnlocked(asFiniteNumber(saved.highestUnlocked, 1))
+      ? saved.lastPlayedLevelId
+      : fallback.lastPlayedLevelId;
   const lastLoginClaimDate = asString(saved.lastLoginClaimDate) ?? fallback.lastLoginClaimDate;
   const lastPuzzleClaimDate =
     asString(saved.lastPuzzleClaimDate) ??
@@ -107,8 +121,12 @@ export function restoreProgressSnapshot(saved: unknown): PersistedProgressSnapsh
   return {
     saveVersion: SAVE_VERSION,
     highestUnlocked: clampUnlocked(asFiniteNumber(saved.highestUnlocked, fallback.highestUnlocked)),
-    starsByLevel,
-    scoresByLevel,
+    starsByLevel: Object.fromEntries(
+      Object.entries(starsByLevel).map(([id, stars]) => [id, Math.min(3, Math.trunc(stars))]),
+    ),
+    scoresByLevel: Object.fromEntries(
+      Object.entries(scoresByLevel).map(([id, score]) => [id, Math.trunc(score)]),
+    ),
     completedLevelIds: completedLevelIds.length > 0 ? completedLevelIds : completedFromStars,
     lastPlayedLevelId,
     coins: clampCoins(asFiniteNumber(saved.coins, fallback.coins)),
@@ -142,19 +160,88 @@ export function isRestorableGameState(value: unknown): value is GameState {
   if (!LEVEL_STATUSES.includes(value.status as LevelStatus)) {
     return false;
   }
-  if (!Array.isArray(value.colors) || !value.colors.every(isOrbColor)) {
+  if (
+    !Array.isArray(value.colors) ||
+    value.colors.length === 0 ||
+    !value.colors.every(isOrbColor)
+  ) {
     return false;
   }
   if (!Array.isArray(value.objectives) || !isRecord(value.selectedConnection)) {
     return false;
   }
+  const { rows, cols, cells, nextOrbId } = value.board;
+  const nonnegativeInteger = (item: unknown): item is number =>
+    typeof item === 'number' && Number.isSafeInteger(item) && item >= 0;
+  if (
+    !nonnegativeInteger(rows) ||
+    !nonnegativeInteger(cols) ||
+    rows < 1 ||
+    cols < 1 ||
+    rows > 12 ||
+    cols > 12 ||
+    cells.length !== rows ||
+    !nonnegativeInteger(nextOrbId)
+  )
+    return false;
+  const ids = new Set<string>();
+  for (let row = 0; row < rows; row += 1) {
+    const line: unknown = cells[row];
+    if (!Array.isArray(line) || line.length !== cols) return false;
+    for (let col = 0; col < cols; col += 1) {
+      const cell: unknown = line[col];
+      if (
+        !isRecord(cell) ||
+        cell.row !== row ||
+        cell.col !== col ||
+        typeof cell.obstacle !== 'boolean' ||
+        typeof cell.locked !== 'boolean' ||
+        !nonnegativeInteger(cell.lockHits)
+      )
+        return false;
+      if (cell.orb === null) {
+        if (!cell.obstacle) return false;
+      } else {
+        const orb = cell.orb;
+        if (
+          cell.obstacle ||
+          !isRecord(orb) ||
+          typeof orb.id !== 'string' ||
+          !orb.id ||
+          ids.has(orb.id) ||
+          !isOrbColor(orb.color) ||
+          (orb.special !== undefined && orb.special !== 'energy' && orb.special !== 'rainbow')
+        )
+          return false;
+        const ordinal = /^orb-(\d+)$/.exec(orb.id);
+        if (ordinal && Number(ordinal[1]) >= nextOrbId) return false;
+        ids.add(orb.id);
+      }
+    }
+  }
+  if (
+    value.objectives.length === 0 ||
+    !value.objectives.every(
+      (objective: unknown) =>
+        isRecord(objective) &&
+        typeof objective.id === 'string' &&
+        ['score', 'collectColor', 'clearOrbs'].includes(objective.kind as string) &&
+        nonnegativeInteger(objective.target) &&
+        objective.target > 0 &&
+        nonnegativeInteger(objective.progress) &&
+        (objective.kind !== 'collectColor' || isOrbColor(objective.color)),
+    )
+  )
+    return false;
   return (
-    Number.isFinite(value.score) &&
-    Number.isFinite(value.movesUsed) &&
-    Number.isFinite(value.movesRemaining) &&
+    nonnegativeInteger(value.score) &&
+    nonnegativeInteger(value.movesUsed) &&
+    nonnegativeInteger(value.movesRemaining) &&
     Number.isFinite(value.rngState) &&
-    Number.isFinite(value.board.rows) &&
-    Number.isFinite(value.board.cols)
+    typeof value.energyOrbChance === 'number' &&
+    Number.isFinite(value.energyOrbChance) &&
+    value.energyOrbChance >= 0 &&
+    value.energyOrbChance <= 1
   );
 }
 
@@ -190,6 +277,9 @@ export function restoreAttemptSnapshot(saved: unknown): PersistedAttemptSnapshot
     saveVersion: SAVE_VERSION,
     levelId: saved.levelId,
     isDailyChallenge: saved.isDailyChallenge === true,
-    gameState: cloneGameState(saved.gameState),
+    gameState: {
+      ...cloneGameState({ ...saved.gameState, selectedConnection: { cells: [], color: null } }),
+      selectedConnection: { cells: [], color: null },
+    },
   };
 }

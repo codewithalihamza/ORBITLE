@@ -2,12 +2,19 @@ import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 
 import { STORAGE_KEYS, zustandStorage } from '@/services/storage';
+import { clampVolume, DEFAULT_SETTINGS, restoreSettings } from '@/game/settings';
 
 type SettingsState = {
   soundEnabled: boolean;
   musicEnabled: boolean;
   hapticsEnabled: boolean;
   reducedMotion: boolean;
+  tutorialCompleted: boolean;
+  musicVolume: number;
+  soundVolume: number;
+  setMusicVolume: (value: number) => void;
+  setSoundVolume: (value: number) => void;
+  setTutorialCompleted: (value: boolean) => void;
   hasHydrated: boolean;
   setSoundEnabled: (value: boolean) => void;
   setMusicEnabled: (value: boolean) => void;
@@ -19,10 +26,10 @@ type SettingsState = {
 export const useSettingsStore = create<SettingsState>()(
   persist(
     (set) => ({
-      soundEnabled: true,
-      musicEnabled: true,
-      hapticsEnabled: true,
-      reducedMotion: false,
+      ...DEFAULT_SETTINGS,
+      setMusicVolume: (value) => set({ musicVolume: clampVolume(value) }),
+      setSoundVolume: (value) => set({ soundVolume: clampVolume(value) }),
+      setTutorialCompleted: (value) => set({ tutorialCompleted: value }),
       hasHydrated: false,
       setSoundEnabled: (value) => set({ soundEnabled: value }),
       setMusicEnabled: (value) => set({ musicEnabled: value }),
@@ -38,7 +45,11 @@ export const useSettingsStore = create<SettingsState>()(
         musicEnabled: state.musicEnabled,
         hapticsEnabled: state.hapticsEnabled,
         reducedMotion: state.reducedMotion,
+        musicVolume: state.musicVolume,
+        soundVolume: state.soundVolume,
+        tutorialCompleted: state.tutorialCompleted,
       }),
+      merge: (persisted, current) => ({ ...current, ...restoreSettings(persisted) }),
       onRehydrateStorage: () => (state) => {
         state?.setHasHydrated(true);
       },

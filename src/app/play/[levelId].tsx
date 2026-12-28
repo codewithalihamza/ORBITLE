@@ -1,7 +1,9 @@
-import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { BackHandler, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
+import { ObjectiveMeter } from '@/components/game/objective-meter';
+import { MoveFeedback } from '@/components/game/move-feedback';
 import { BoosterBar } from '@/components/game/booster-bar';
 import { PuzzleBoardCanvas } from '@/components/game/puzzle-board';
 import { MusicToggle } from '@/components/ui/music-toggle';
@@ -14,7 +16,7 @@ import { BOOSTERS, isTargetingBooster, type BoosterId } from '@/game/boosters';
 import { objectiveLabel } from '@/game/data/puzzle-config';
 import { cloneGameState } from '@/game/engine/session';
 import { useBoardSize, useGameSession, useGameplayAudio, useStoresHydrated } from '@/game/hooks';
-import { maybeShowInterstitial, playFeedback } from '@/services';
+import { playFeedback } from '@/services';
 import { trackLevelCompleted, trackLevelFailed } from '@/services/analytics';
 import { starsForClear } from '@/game/progression';
 import { useProgressStore, usePuzzleStore, useSelectionStore, useSessionStore } from '@/store';
@@ -50,6 +52,7 @@ export default function PlayScreen() {
   const resolvedMode = Array.isArray(mode) ? mode[0] : mode;
   const isDailyChallenge = resolvedMode === 'daily';
   const hydrated = useStoresHydrated();
+  const [focused, setFocused] = useState(true);
   const { level, unlocked } = useGameSession(resolvedLevelId, isDailyChallenge);
   const maxBoardSize = useBoardSize();
   const [boardArea, setBoardArea] = useState<{ width: number; height: number } | null>(null);
@@ -58,6 +61,7 @@ export default function PlayScreen() {
     : maxBoardSize;
   const endPuzzle = usePuzzleStore((state) => state.endPuzzle);
   const gameState = usePuzzleStore((state) => state.gameState);
+  const isResolvingMove = usePuzzleStore((state) => state.isResolvingMove);
   const isPaused = usePuzzleStore((state) => state.isPaused);
   const setPaused = usePuzzleStore((state) => state.setPaused);
   const resetPuzzle = usePuzzleStore((state) => state.resetPuzzle);
@@ -68,7 +72,6 @@ export default function PlayScreen() {
   const recordLevelResult = useProgressStore((state) => state.recordLevelResult);
   const recordLevelFailure = useProgressStore((state) => state.recordLevelFailure);
   const completeDailyPuzzle = useProgressStore((state) => state.completeDailyPuzzle);
-  const consumeBooster = useProgressStore((state) => state.consumeBooster);
   const boosters = useProgressStore((state) => state.boosters);
   const coins = useProgressStore((state) => state.coins);
   const dailyChallenge = useSessionStore((state) => state.isDailyChallenge);
@@ -103,10 +106,6 @@ export default function PlayScreen() {
         stars,
         isDailyChallenge: dailyChallenge,
       });
-      playFeedback('levelComplete');
-      endPuzzle();
-      const completeRoute = () => router.replace(`/complete/${level.id}`);
-      void maybeShowInterstitial('level_complete').then(completeRoute, completeRoute);
       return;
     }
 
@@ -125,24 +124,51 @@ export default function PlayScreen() {
         levelId: level.id,
         isDailyChallenge: dailyChallenge,
       });
-      playFeedback('failure');
-      endPuzzle();
-      router.replace(`/failed/${level.id}`);
     }
   }, [
     captureFailedAttempt,
     completeDailyPuzzle,
     dailyChallenge,
-    endPuzzle,
     gameState,
     level,
     recordLevelFailure,
     recordLevelResult,
-    router,
   ]);
 
+  useEffect(() => {
+    if (
+      !focused ||
+      !level ||
+      !gameState ||
+      !recordedResult.current ||
+      isPaused ||
+      isResolvingMove ||
+      gameState.status === 'playing'
+    )
+      return;
+    const completed = gameState.status === 'completed';
+    playFeedback(completed ? 'levelComplete' : 'failure');
+    endPuzzle();
+    router.replace(completed ? `/complete/${level.id}` : `/failed/${level.id}`);
+  }, [endPuzzle, focused, gameState, isPaused, isResolvingMove, level, router]);
+
+  useFocusEffect(
+    useCallback(() => {
+      setFocused(true);
+      const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+        setPaused(!usePuzzleStore.getState().isPaused);
+        return true;
+      });
+      return () => {
+        subscription.remove();
+        setFocused(false);
+        if (usePuzzleStore.getState().gameState?.status === 'playing') setPaused(true);
+      };
+    }, [setPaused]),
+  );
+
   const handleBoosterPress = (id: BoosterId) => {
-    if (!gameState || gameState.status !== 'playing' || isPaused) {
+    if (!gameState || gameState.status !== 'playing' || isPaused || isResolvingMove) {
       playFeedback('invalid');
       return;
     }
@@ -152,7 +178,7 @@ export default function PlayScreen() {
     }
     if (id === 'extraMoves') {
       const result = applyExtraMovesBooster();
-      if (result?.accepted && consumeBooster('extraMoves')) {
+      if (result?.accepted) {
         playFeedback('booster');
         return;
       }
@@ -261,9 +287,7 @@ export default function PlayScreen() {
                   {objective.progress} / {objective.target}
                 </GameText>
               </View>
-              <View style={styles.progressTrack}>
-                <View style={[styles.progressFill, { width: `${Math.round(ratio * 100)}%` }]} />
-              </View>
+              <ObjectiveMeter ratio={ratio} />
             </View>
           );
         })}
@@ -285,56 +309,99 @@ export default function PlayScreen() {
         }}
       >
         <PuzzleBoardCanvas size={boardSize} />
+        <MoveFeedback />
       </View>
 
-      {targetingBooster ? (
-        <GameText variant="caption" color={palette.gold} align="center">
-          Tap one unlocked orb to use {BOOSTERS[targetingBooster].name}.
-        </GameText>
-      ) : hint ? (
-        <GameText variant="caption" color={palette.coral} align="center">
-          {hint}
-        </GameText>
-      ) : null}
-      <SelectionStatus visible={!targetingBooster && !hint} />
+      <View style={styles.statusLine}>
+        {targetingBooster ? (
+          <GameText variant="caption" color={palette.gold} align="center">
+            Tap one unlocked orb to use {BOOSTERS[targetingBooster].name}.
+          </GameText>
+        ) : hint ? (
+          <GameText variant="caption" color={palette.coral} align="center">
+            {hint}
+          </GameText>
+        ) : null}
+        <SelectionStatus visible={!targetingBooster && !hint} />
+      </View>
 
       <View style={styles.boosterWrap}>
         <BoosterBar
           counts={boosters}
           targeting={targetingBooster}
-          disabled={!gameState || gameState.status !== 'playing' || isPaused}
+          disabled={!gameState || gameState.status !== 'playing' || isPaused || isResolvingMove}
           onPress={handleBoosterPress}
         />
       </View>
 
       <View style={styles.footerRow}>
-        <HudChip label="Moves left" value={String(gameState?.movesRemaining ?? level.maxMoves)} />
+        <View accessibilityLiveRegion="polite">
+          <GameText
+            variant="caption"
+            color={(gameState?.movesRemaining ?? 99) <= 3 ? palette.coral : palette.textMuted}
+          >
+            {(gameState?.movesRemaining ?? 99) <= 3 ? 'LAST MOVES' : 'MOVES LEFT'}
+          </GameText>
+          <GameText
+            variant="subtitle"
+            color={(gameState?.movesRemaining ?? 99) <= 3 ? palette.coral : palette.text}
+          >
+            {gameState?.movesRemaining ?? level.maxMoves}
+          </GameText>
+        </View>
         <HudChip label="Coins" value={String(coins)} />
       </View>
 
-      {isPaused ? (
+      <Modal
+        visible={isPaused && focused}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setPaused(false)}
+      >
         <View style={styles.overlay} accessibilityViewIsModal importantForAccessibility="yes">
-          <GameCard style={styles.modalCard}>
-            <GameText variant="subtitle" align="center">
-              Paused
-            </GameText>
-            <GameText variant="body" color={palette.textMuted} align="center">
-              Take a breath, then pick up the chain where you left off.
-            </GameText>
-            <GameButton
-              label="Resume"
-              accessibilityLabel="Resume level"
-              onPress={() => setPaused(false)}
-            />
-            <GameButton label="Restart level" variant="secondary" onPress={() => resetPuzzle()} />
-            <GameButton
-              label="Level select"
-              variant="ghost"
-              onPress={() => router.replace('/levels')}
-            />
-          </GameCard>
+          <ScrollView
+            style={{ width: '100%' }}
+            contentContainerStyle={{
+              flexGrow: 1,
+              justifyContent: 'center',
+              paddingVertical: spacing.xl,
+            }}
+          >
+            <GameCard style={styles.modalCard}>
+              <GameText variant="subtitle" align="center">
+                Paused
+              </GameText>
+              <GameText variant="body" color={palette.textMuted} align="center">
+                Take a breath, then pick up the chain where you left off.
+              </GameText>
+              <GameButton
+                label="Resume"
+                accessibilityLabel="Resume level"
+                onPress={() => setPaused(false)}
+              />
+              <GameButton
+                label="Restart level"
+                variant="secondary"
+                onPress={() => {
+                  recordedResult.current = false;
+                  resetPuzzle();
+                }}
+              />
+              <GameButton
+                label="Settings"
+                variant="secondary"
+                onPress={() => router.push('/settings')}
+              />
+              <GameButton label="Home" variant="ghost" onPress={() => router.replace('/')} />
+              <GameButton
+                label="Level select"
+                variant="ghost"
+                onPress={() => router.replace('/levels')}
+              />
+            </GameCard>
+          </ScrollView>
         </View>
-      ) : null}
+      </Modal>
     </Screen>
   );
 }
@@ -372,8 +439,8 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   pauseControl: {
-    width: 40,
-    height: 40,
+    width: 44,
+    height: 44,
     borderRadius: radii.pill,
     borderWidth: 1,
     borderColor: palette.line,
@@ -422,7 +489,9 @@ const styles = StyleSheet.create({
   boardWrap: {
     flex: 1,
     justifyContent: 'center',
+    minHeight: 0,
   },
+  statusLine: { height: 44, justifyContent: 'center' },
   boosterWrap: {
     marginTop: spacing.xs,
     zIndex: 2,
@@ -435,7 +504,7 @@ const styles = StyleSheet.create({
     gap: spacing.md,
   },
   overlay: {
-    ...StyleSheet.absoluteFill,
+    flex: 1,
     backgroundColor: palette.overlay,
     alignItems: 'center',
     justifyContent: 'center',

@@ -1,8 +1,9 @@
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { CoinRewardAnimation } from '@/components/effects/coin-reward-animation';
 import { VictoryParticles } from '@/components/effects/victory-particles';
+import { useReplaceOnce } from '@/hooks/use-replace-once';
 import { GameButton } from '@/components/ui/game-button';
 import { GameCard } from '@/components/ui/game-card';
 import { GameText } from '@/components/ui/game-text';
@@ -14,7 +15,7 @@ import { useProgressStore, useSettingsStore } from '@/store';
 import { palette, spacing } from '@/theme';
 
 export default function LevelCompleteScreen() {
-  const router = useRouter();
+  const replace = useReplaceOnce();
   const reducedMotion = useSettingsStore((state) => state.reducedMotion);
   const { levelId } = useLocalSearchParams<{ levelId: string }>();
   const resolvedLevelId = Array.isArray(levelId) ? levelId[0] : levelId;
@@ -42,7 +43,7 @@ export default function LevelCompleteScreen() {
           <GameText variant="title" align="center">
             Level not found
           </GameText>
-          <GameButton label="Back to levels" onPress={() => router.replace('/levels')} />
+          <GameButton label="Back to levels" onPress={() => replace('/levels')} />
         </View>
       </Screen>
     );
@@ -58,12 +59,9 @@ export default function LevelCompleteScreen() {
           <GameText variant="body" color={palette.textMuted} align="center">
             Clear the objective to collect stars and coins.
           </GameText>
-          <GameButton label="Play level" onPress={() => router.replace(`/play/${level.id}`)} />
-          <GameButton
-            label="Level select"
-            variant="ghost"
-            onPress={() => router.replace('/levels')}
-          />
+          <GameButton label="Play level" onPress={() => replace(`/play/${level.id}`)} />
+          <GameButton label="Home" variant="ghost" onPress={() => replace('/')} />
+          <GameButton label="Level select" variant="ghost" onPress={() => replace('/levels')} />
         </View>
       </Screen>
     );
@@ -78,9 +76,12 @@ export default function LevelCompleteScreen() {
             LEVEL {level.id} CLEARED
           </GameText>
           <GameText variant="title" align="center">
+            Level Complete!
+          </GameText>
+          <GameText variant="body" color={palette.textMuted} align="center">
             {level.name}
           </GameText>
-          <StarRow stars={result?.stars ?? stars} />
+          <StarRow stars={result?.stars ?? stars} celebrate />
           <GameCard style={styles.card}>
             <GameText variant="body" color={palette.textMuted}>
               {objectiveSummary(level)}
@@ -112,7 +113,7 @@ export default function LevelCompleteScreen() {
               label="Next level"
               size="lg"
               accessibilityLabel="Play next level"
-              onPress={() => router.replace(`/play/${nextLevelId}`)}
+              onPress={() => replace(`/play/${nextLevelId}`)}
             />
           ) : (
             <GameText variant="body" color={palette.cyan} align="center">
@@ -123,13 +124,14 @@ export default function LevelCompleteScreen() {
             label="Replay"
             variant="secondary"
             accessibilityLabel="Replay level"
-            onPress={() => router.replace(`/play/${level.id}`)}
+            onPress={() => replace(`/play/${level.id}`)}
           />
+          <GameButton label="Home" variant="ghost" onPress={() => replace('/')} />
           <GameButton
             label="Level select"
             variant="ghost"
             accessibilityLabel="Open level select"
-            onPress={() => router.replace('/levels')}
+            onPress={() => replace('/levels')}
           />
         </View>
       </ScrollView>

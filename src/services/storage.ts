@@ -9,7 +9,13 @@ export const STORAGE_KEYS = {
 
 export const zustandStorage: StateStorage = {
   getItem: async (name) => {
-    return AsyncStorage.getItem(name);
+    try {
+      const value = await AsyncStorage.getItem(name);
+      if (value !== null) JSON.parse(value);
+      return value;
+    } catch {
+      return null;
+    }
   },
   setItem: async (name, value) => {
     await AsyncStorage.setItem(name, value);

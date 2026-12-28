@@ -191,7 +191,7 @@ export const useProgressStore = create<ProgressState>()(
           levelId,
           status: 'completed',
           score,
-          stars: outcome.stars,
+          stars: Math.min(3, Math.max(1, Math.trunc(stars))),
           coinsAwarded: outcome.coinsAwarded,
           firstClear: outcome.firstClear,
           movesRemaining,

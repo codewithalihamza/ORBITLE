@@ -1,6 +1,8 @@
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
+import { useProgressStore } from './progress-store';
 
+import { getLevelById, createEngineLevelFromDefinition } from '@/game/data';
 import type { TargetingBoosterId } from '@/game/boosters';
 import {
   applyExtraMoves,
@@ -29,6 +31,7 @@ type PuzzleState = {
   isPaused: boolean;
   isResolvingMove: boolean;
   hasHydrated: boolean;
+  moveFeedback: { id: number; score: number; count: number } | null;
   lastInvalidReason:
     ConnectionInvalidReason | 'levelOver' | 'invalidTarget' | 'alreadyRainbow' | null;
   targetingBooster: TargetingBoosterId | null;
@@ -55,6 +58,7 @@ export const usePuzzleStore = create<PuzzleState>()(
       isPaused: false,
       isResolvingMove: false,
       hasHydrated: false,
+      moveFeedback: null,
       lastInvalidReason: null,
       targetingBooster: null,
       startPuzzle: (level, isDailyChallenge = false) =>
@@ -64,6 +68,7 @@ export const usePuzzleStore = create<PuzzleState>()(
           gameState: createGameState(level),
           isPaused: false,
           isResolvingMove: false,
+          moveFeedback: null,
           lastInvalidReason: null,
           targetingBooster: null,
         }),
@@ -74,6 +79,7 @@ export const usePuzzleStore = create<PuzzleState>()(
           gameState,
           isPaused: false,
           isResolvingMove: false,
+          moveFeedback: null,
           lastInvalidReason: null,
           targetingBooster: null,
         }),
@@ -86,6 +92,7 @@ export const usePuzzleStore = create<PuzzleState>()(
           gameState: createGameState(level),
           isPaused: false,
           isResolvingMove: false,
+          moveFeedback: null,
           lastInvalidReason: null,
           targetingBooster: null,
         });
@@ -97,6 +104,7 @@ export const usePuzzleStore = create<PuzzleState>()(
           isDailyChallenge: false,
           isPaused: false,
           isResolvingMove: false,
+          moveFeedback: null,
           lastInvalidReason: null,
           targetingBooster: null,
         }),
@@ -119,6 +127,15 @@ export const usePuzzleStore = create<PuzzleState>()(
         const result = applyMove(current, connection ?? current.selectedConnection);
         set({
           gameState: result.accepted ? result.state : clearSelectedConnection(current),
+          isResolvingMove: result.accepted,
+          moveFeedback:
+            result.accepted && result.scoreGained > 0
+              ? {
+                  id: (get().moveFeedback?.id ?? 0) + 1,
+                  score: result.scoreGained,
+                  count: result.removedCount,
+                }
+              : get().moveFeedback,
           lastInvalidReason: result.accepted ? null : result.reason,
         });
         return result;
@@ -136,12 +153,23 @@ export const usePuzzleStore = create<PuzzleState>()(
           return null;
         }
 
+        if ((useProgressStore.getState().boosters[targeting] ?? 0) <= 0) return null;
         const result =
           targeting === 'hammer'
             ? applyHammer(current, position)
             : applyRainbowOrb(current, position);
+        if (result.accepted && !useProgressStore.getState().consumeBooster(targeting)) return null;
         set({
           gameState: result.accepted ? result.state : current,
+          isResolvingMove: result.accepted,
+          moveFeedback:
+            result.accepted && result.scoreGained > 0
+              ? {
+                  id: (get().moveFeedback?.id ?? 0) + 1,
+                  score: result.scoreGained,
+                  count: result.removedCount,
+                }
+              : get().moveFeedback,
           lastInvalidReason: result.accepted ? null : result.reason,
           targetingBooster: result.accepted ? null : targeting,
         });
@@ -153,7 +181,10 @@ export const usePuzzleStore = create<PuzzleState>()(
           return null;
         }
 
+        if ((useProgressStore.getState().boosters.extraMoves ?? 0) <= 0) return null;
         const result = applyExtraMoves(current);
+        if (result.accepted && !useProgressStore.getState().consumeBooster('extraMoves'))
+          return null;
         set({
           gameState: result.accepted ? result.state : current,
           lastInvalidReason: result.accepted ? null : result.reason,
@@ -190,13 +221,13 @@ export const usePuzzleStore = create<PuzzleState>()(
       },
       merge: (persisted, current) => {
         const restored = restoreAttemptSnapshot(persisted);
-        const saved = (persisted ?? {}) as { level?: Level | null };
-        if (!restored || !saved.level || saved.level.id !== restored.levelId) {
+        const definition = restored ? getLevelById(restored.levelId) : undefined;
+        if (!restored || !definition) {
           return current;
         }
         return {
           ...current,
-          level: saved.level,
+          level: createEngineLevelFromDefinition(definition),
           gameState: restored.gameState,
           isDailyChallenge: restored.isDailyChallenge,
         };

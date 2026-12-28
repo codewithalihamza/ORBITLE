@@ -22,7 +22,7 @@ export function createGridLayout(
   const safeSize = Math.max(size, 1);
   const safeRows = Math.max(1, Math.trunc(rows));
   const safeCols = Math.max(1, Math.trunc(cols));
-  const padding = Math.max(8, safeSize * 0.04);
+  const padding = Math.min(safeSize * 0.15, Math.max(8, safeSize * 0.04));
   const inner = safeSize - padding * 2;
   const cellSize = inner / Math.max(safeRows, safeCols);
   const gridWidth = cellSize * safeCols;
@@ -38,7 +38,7 @@ export function createGridLayout(
     cellSize,
     originX,
     originY,
-    orbRadius: cellSize * 0.43,
+    orbRadius: cellSize * 0.4,
     gridWidth,
     gridHeight,
   };
@@ -73,4 +73,33 @@ export function pointToCell(layout: GridLayout, x: number, y: number): CellPosit
   }
 
   return { row, col };
+}
+
+/** Sample the actual finger segment, rejecting cell corners and out-of-board points. */
+export function traceGridSegment(
+  layout: Pick<GridLayout, 'originX' | 'originY' | 'cellSize' | 'rows' | 'cols'>,
+  fromX: number,
+  fromY: number,
+  toX: number,
+  toY: number,
+): CellPosition[] {
+  'worklet';
+  const cells: CellPosition[] = [];
+  const dx = toX - fromX;
+  const dy = toY - fromY;
+  const steps = Math.min(
+    256,
+    Math.max(1, Math.ceil(Math.sqrt(dx * dx + dy * dy) / (layout.cellSize * 0.2))),
+  );
+  for (let index = 0; index <= steps; index += 1) {
+    const x = (fromX + (dx * index) / steps - layout.originX) / layout.cellSize;
+    const y = (fromY + (dy * index) / steps - layout.originY) / layout.cellSize;
+    const col = Math.floor(x);
+    const row = Math.floor(y);
+    if (row < 0 || col < 0 || row >= layout.rows || col >= layout.cols) continue;
+    if ((x - col - 0.5) ** 2 + (y - row - 0.5) ** 2 > 0.48 ** 2) continue;
+    const last = cells[cells.length - 1];
+    if (!last || last.row !== row || last.col !== col) cells.push({ row, col });
+  }
+  return cells;
 }

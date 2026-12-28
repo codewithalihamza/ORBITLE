@@ -155,9 +155,7 @@ export function selectConnectionCell(state: GameState, position: CellPosition): 
 }
 
 export function clearSelectedConnection(state: GameState): GameState {
-  const next = cloneGameState(state);
-  next.selectedConnection = createEmptyConnection();
-  return next;
+  return { ...state, selectedConnection: createEmptyConnection() };
 }
 
 function collectOrbs(state: GameState, connection: Connection): Orb[] {

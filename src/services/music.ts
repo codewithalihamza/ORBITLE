@@ -1,28 +1,13 @@
-import { createAudioPlayer, setAudioModeAsync, type AudioPlayer } from 'expo-audio';
+import { createAudioPlayer, type AudioPlayer } from 'expo-audio';
 
+import { ensureAudioSession, isAudioActive } from './audio-session';
 import { useSettingsStore } from '@/store/settings-store';
 
 const BGM_SOURCE = require('../../assets/audio/bgm-loop.wav');
 
 let musicPlayer: AudioPlayer | null = null;
-let audioReady = false;
 let gameplayDepth = 0;
-
-async function ensureAudio(): Promise<void> {
-  if (audioReady) {
-    return;
-  }
-  try {
-    await setAudioModeAsync({
-      playsInSilentMode: true,
-      shouldPlayInBackground: false,
-      interruptionMode: 'mixWithOthers',
-    });
-    audioReady = true;
-  } catch {
-    audioReady = false;
-  }
-}
+let syncVersion = 0;
 
 function getPlayer(): AudioPlayer | null {
   if (musicPlayer) {
@@ -40,17 +25,20 @@ function getPlayer(): AudioPlayer | null {
 }
 
 function shouldPlayMusic(paused: boolean): boolean {
-  const { musicEnabled, soundEnabled } = useSettingsStore.getState();
-  return musicEnabled && soundEnabled && gameplayDepth > 0 && !paused;
+  const { musicEnabled } = useSettingsStore.getState();
+  return musicEnabled && isAudioActive() && !paused;
 }
 
 export async function syncGameplayMusic(paused: boolean): Promise<void> {
-  await ensureAudio();
+  const version = ++syncVersion;
+  await ensureAudioSession();
+  if (version !== syncVersion) return;
   const player = getPlayer();
   if (!player) {
     return;
   }
 
+  player.volume = useSettingsStore.getState().musicVolume * (gameplayDepth > 0 ? 1 : 0.8);
   if (!shouldPlayMusic(paused)) {
     try {
       player.pause();
@@ -77,7 +65,7 @@ export function enterGameplayMusic(): void {
 export function leaveGameplayMusic(): void {
   gameplayDepth = Math.max(0, gameplayDepth - 1);
   if (gameplayDepth === 0) {
-    void syncGameplayMusic(true);
+    void syncGameplayMusic(false);
   }
 }
 
@@ -85,4 +73,10 @@ export function toggleMusicEnabled(): void {
   const next = !useSettingsStore.getState().musicEnabled;
   useSettingsStore.getState().setMusicEnabled(next);
   void syncGameplayMusic(!next);
+}
+
+export function releaseMusic(): void {
+  syncVersion += 1;
+  musicPlayer?.remove();
+  musicPlayer = null;
 }

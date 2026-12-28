@@ -73,6 +73,7 @@ export function GameButton({
     <AnimatedPressable
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? label}
+      accessibilityState={{ disabled }}
       disabled={disabled}
       onPress={guardedOnPress}
       onPressIn={() => {

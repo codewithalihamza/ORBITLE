@@ -1,7 +1,8 @@
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
+import { useReplaceOnce } from '@/hooks/use-replace-once';
 import { GameButton } from '@/components/ui/game-button';
 import { GameCard } from '@/components/ui/game-card';
 import { GameText } from '@/components/ui/game-text';
@@ -10,16 +11,18 @@ import { getLevelById } from '@/game/data';
 import { useRewardedOffer } from '@/game/hooks';
 import { REWARDED_BONUS_COINS, rewardedExtraMovesAmount } from '@/services';
 import { trackRewardedAdCompleted } from '@/services/analytics';
+import { objectiveLabel } from '@/game/data/puzzle-config';
 import { objectiveSummary } from '@/game/progression';
-import { useProgressStore } from '@/store';
+import { useProgressStore, useSessionStore } from '@/store';
 import { palette, spacing } from '@/theme';
 
 export default function LevelFailedScreen() {
-  const router = useRouter();
+  const replace = useReplaceOnce();
   const { levelId } = useLocalSearchParams<{ levelId: string }>();
   const resolvedLevelId = Array.isArray(levelId) ? levelId[0] : levelId;
   const level = resolvedLevelId ? getLevelById(resolvedLevelId) : undefined;
   const lastResult = useProgressStore((state) => state.lastResult);
+  const failedAttempt = useSessionStore((state) => state.failedAttempt);
   const coins = useProgressStore((state) => state.coins);
   const result =
     lastResult && lastResult.levelId === resolvedLevelId && lastResult.status === 'failed'
@@ -50,7 +53,7 @@ export default function LevelFailedScreen() {
     if (offer.ok) {
       void trackRewardedAdCompleted('extra_moves');
       setAdMessage(`+${rewardedExtraMovesAmount()} moves granted. Pick up your chain.`);
-      router.replace(`/play/${level?.id ?? resolvedLevelId}`);
+      replace(`/play/${level?.id ?? resolvedLevelId}`);
       return;
     }
     if (offer.reason === 'dismissed') {
@@ -98,7 +101,7 @@ export default function LevelFailedScreen() {
           <GameText variant="title" align="center">
             Level not found
           </GameText>
-          <GameButton label="Back to levels" onPress={() => router.replace('/levels')} />
+          <GameButton label="Back to levels" onPress={() => replace('/levels')} />
         </View>
       </Screen>
     );
@@ -112,13 +115,25 @@ export default function LevelFailedScreen() {
             LEVEL {level.id} {failedNow ? 'FAILED' : 'RETRY'}
           </GameText>
           <GameText variant="title" align="center">
-            {failedNow ? 'Energy faded' : level.name}
+            {failedNow ? 'Almost there!' : level.name}
           </GameText>
           <GameText variant="body" color={palette.textMuted} align="center">
-            {level.name} still needs a cleaner chain. Retry the same layout.
+            Try a longer chain or save a booster for a tricky spot.
           </GameText>
           <GameCard style={styles.card}>
             <GameText variant="body">{objectiveSummary(level)}</GameText>
+            {failedAttempt && failedAttempt.levelId === resolvedLevelId
+              ? failedAttempt.gameState.objectives.map((objective) => (
+                  <GameText
+                    key={objective.id}
+                    variant="caption"
+                    color={objective.progress >= objective.target ? palette.cyan : palette.gold}
+                  >
+                    {objectiveLabel(objective)} | {Math.min(objective.progress, objective.target)} /{' '}
+                    {objective.target}
+                  </GameText>
+                ))
+              : null}
             <GameText variant="subtitle">Score {result?.score ?? 0}</GameText>
             <GameText variant="body" color={palette.textMuted}>
               Moves left {result?.movesRemaining ?? level.maxMoves} · Limit {level.maxMoves}
@@ -166,13 +181,10 @@ export default function LevelFailedScreen() {
             size="lg"
             variant="secondary"
             accessibilityLabel="Try level again"
-            onPress={() => router.replace(`/play/${level.id}`)}
+            onPress={() => replace(`/play/${level.id}`)}
           />
-          <GameButton
-            label="Level select"
-            variant="ghost"
-            onPress={() => router.replace('/levels')}
-          />
+          <GameButton label="Home" variant="ghost" onPress={() => replace('/')} />
+          <GameButton label="Level select" variant="ghost" onPress={() => replace('/levels')} />
         </View>
       </ScrollView>
     </Screen>

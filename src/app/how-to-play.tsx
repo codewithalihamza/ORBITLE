@@ -1,7 +1,9 @@
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
+import { ChainTutorial } from '@/components/game/chain-tutorial';
+import { useSettingsStore } from '@/store/settings-store';
 import { GameButton } from '@/components/ui/game-button';
 import { GameCard } from '@/components/ui/game-card';
 import { GameText } from '@/components/ui/game-text';
@@ -43,12 +45,17 @@ const RULES = [
 
 export default function HowToPlayScreen() {
   const router = useRouter();
+  const { onboarding } = useLocalSearchParams<{ onboarding?: string }>();
+  const setTutorialCompleted = useSettingsStore((state) => state.setTutorialCompleted);
+  const finish = () => {
+    setTutorialCompleted(true);
+    void trackTutorialCompleted();
+    if (onboarding) router.replace('/play/1');
+    else goBackOrHome(router);
+  };
 
   useEffect(() => {
     void trackTutorialStarted();
-    return () => {
-      void trackTutorialCompleted();
-    };
   }, []);
 
   return (
@@ -67,6 +74,9 @@ export default function HowToPlayScreen() {
       </View>
 
       <ScrollView contentContainerStyle={styles.list} showsVerticalScrollIndicator={false}>
+        <ChainTutorial onComplete={() => setTutorialCompleted(true)} />
+        <GameButton label={onboarding ? 'Start playing' : 'Done'} onPress={finish} />
+        {onboarding ? <GameButton label="Skip tutorial" variant="ghost" onPress={finish} /> : null}
         {RULES.map((rule, index) => (
           <GameCard key={rule.title}>
             <GameText variant="caption" color={palette.cyan}>

@@ -1,6 +1,19 @@
-import { memo } from 'react';
-import { BlurMask, Circle, Group, RadialGradient, vec } from '@shopify/react-native-skia';
-import { useDerivedValue, type SharedValue } from 'react-native-reanimated';
+import { memo, useEffect, useMemo } from 'react';
+import {
+  BlurMask,
+  Circle,
+  Group,
+  Path,
+  RadialGradient,
+  Skia,
+  vec,
+} from '@shopify/react-native-skia';
+import {
+  useDerivedValue,
+  useSharedValue,
+  withSpring,
+  type SharedValue,
+} from 'react-native-reanimated';
 
 import type { TransitionSnapshot } from './use-orb-transition';
 import type { OrbTonePaint } from '@/game/themes';
@@ -24,6 +37,7 @@ type PuzzleOrbProps = {
 
 export const PuzzleOrb = memo(function PuzzleOrb({
   id,
+  color,
   radius,
   motionProgress,
   popProgress,
@@ -36,6 +50,14 @@ export const PuzzleOrb = memo(function PuzzleOrb({
   special,
   tone,
 }: PuzzleOrbProps) {
+  const selectionScale = useSharedValue(1);
+  useEffect(() => {
+    selectionScale.value = reducedMotion
+      ? selected
+        ? 1.08
+        : 1
+      : withSpring(selected ? 1.08 : 1, { damping: 15, stiffness: 300 });
+  }, [reducedMotion, selected, selectionScale]);
   const cx = useDerivedValue(() => {
     const from = fromSnapshot.value[id];
     const to = toSnapshot.value[id];
@@ -52,12 +74,36 @@ export const PuzzleOrb = memo(function PuzzleOrb({
     return baseY;
   });
 
+  const symbol = useMemo(() => {
+    const path = Skia.PathBuilder.Make();
+    const r = radius * 0.22;
+    if (color === 'cyan') {
+      path.moveTo(-r, 0).lineTo(r, 0).moveTo(0, -r).lineTo(0, r);
+    } else if (color === 'pink') {
+      path.moveTo(0, -r).lineTo(r, 0).lineTo(0, r).lineTo(-r, 0).close();
+    } else if (color === 'orange') {
+      path.moveTo(0, -r).lineTo(r, r).lineTo(-r, r).close();
+    } else if (color === 'yellow') {
+      path
+        .moveTo(-r, -r * 0.5)
+        .lineTo(r, -r * 0.5)
+        .moveTo(-r, r * 0.5)
+        .lineTo(r, r * 0.5);
+    } else path.addCircle(0, 0, r);
+    return path.build();
+  }, [color, radius]);
+  const symbolTransform = useDerivedValue(() => [
+    { translateX: cx.value },
+    { translateY: cy.value },
+    { scale: selectionScale.value },
+  ]);
+
   const scale = useDerivedValue(() => {
     const from = fromSnapshot.value[id];
     const to = toSnapshot.value[id];
     const mix = motionProgress.value;
     const travelScale = from && to ? from.scale + (to.scale - from.scale) * mix : 1;
-    const selectedScale = selected ? 1.14 : 1;
+    const selectedScale = selectionScale.value;
     const isPopping = poppingIds.value.includes(id);
     const popScale = isPopping ? 1 - popProgress.value * 0.7 : 1;
     const popFade = isPopping ? 1 - popProgress.value : 1;
@@ -86,7 +132,7 @@ export const PuzzleOrb = memo(function PuzzleOrb({
   return (
     <Group opacity={opacity}>
       <Circle cx={cx} cy={cy} r={drawRadius} color={tone.glow}>
-        {!reducedMotion ? <BlurMask blur={10} style="normal" /> : null}
+        {selected && !reducedMotion ? <BlurMask blur={6} style="normal" /> : null}
       </Circle>
       <Circle cx={cx} cy={cy} r={drawRadius}>
         <RadialGradient
@@ -96,6 +142,16 @@ export const PuzzleOrb = memo(function PuzzleOrb({
         />
       </Circle>
       <Circle cx={gleamX} cy={gleamY} r={gleamRadius} color="rgba(255,255,255,0.7)" />
+      <Group transform={symbolTransform} opacity={0.55}>
+        <Path
+          path={symbol}
+          color="white"
+          style="stroke"
+          strokeWidth={Math.max(1, radius * 0.07)}
+          strokeCap="round"
+          strokeJoin="round"
+        />
+      </Group>
       {special === 'energy' ? (
         <Circle
           cx={cx}

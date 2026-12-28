@@ -1,7 +1,6 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { syncGameplayMusic } from '@/services';
-import { usePuzzleStore, useSettingsStore } from '@/store';
+import { useSettingsStore } from '@/store';
 import { palette, radii } from '@/theme';
 import { usePressGuard } from '@/hooks/use-press-guard';
 
@@ -15,7 +14,6 @@ export function MusicToggle({ compact = false }: MusicToggleProps) {
   const muted = !musicEnabled;
   const guardedOnPress = usePressGuard(() => {
     setMusicEnabled(!musicEnabled);
-    void syncGameplayMusic(usePuzzleStore.getState().isPaused);
   });
 
   return (
@@ -27,6 +25,8 @@ export function MusicToggle({ compact = false }: MusicToggleProps) {
       style={[styles.base, compact && styles.compact]}
     >
       <View style={[styles.note, muted && styles.noteMuted]} />
+      <View style={styles.stem} />
+      <View style={styles.flag} />
       {muted ? <View style={styles.slash} /> : null}
     </Pressable>
   );
@@ -44,15 +44,37 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   compact: {
-    width: 40,
-    height: 40,
+    width: 44,
+    height: 44,
   },
   note: {
-    width: 10,
-    height: 14,
-    borderTopLeftRadius: 6,
-    borderTopRightRadius: 6,
+    position: 'absolute',
+    width: 12,
+    height: 9,
+    left: 11,
+    bottom: 11,
+    borderRadius: 6,
+    transform: [{ rotate: '-20deg' }],
     backgroundColor: palette.cyan,
+  },
+  stem: {
+    position: 'absolute',
+    width: 3,
+    height: 19,
+    left: 20,
+    top: 9,
+    borderRadius: 2,
+    backgroundColor: palette.cyan,
+  },
+  flag: {
+    position: 'absolute',
+    width: 10,
+    height: 4,
+    left: 20,
+    top: 9,
+    borderRadius: 2,
+    backgroundColor: palette.cyan,
+    transform: [{ rotate: '20deg' }],
   },
   noteMuted: {
     backgroundColor: palette.textMuted,

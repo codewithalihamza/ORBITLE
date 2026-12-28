@@ -3,11 +3,11 @@ import { Fredoka_700Bold } from '@expo-google-fonts/fredoka/700Bold';
 import { Nunito_700Bold } from '@expo-google-fonts/nunito/700Bold';
 import { Nunito_800ExtraBold } from '@expo-google-fonts/nunito/800ExtraBold';
 import { useFonts } from 'expo-font';
-import { DarkTheme, Stack, ThemeProvider } from 'expo-router';
+import { DarkTheme, Stack, ThemeProvider, usePathname } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect } from 'react';
-import { StyleSheet } from 'react-native';
+import { useEffect, useRef } from 'react';
+import { AppState, StyleSheet } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { AppBanner } from '../components/ads/app-banner';
@@ -15,6 +15,14 @@ import { AppErrorBoundary } from '@/components/ui/error-boundary';
 import { useAdsBootstrap } from '@/game/hooks/use-ads-bootstrap';
 import { useAnalyticsBootstrap } from '@/game/hooks/use-analytics-bootstrap';
 import { useProgressStore, usePuzzleStore, useSettingsStore } from '@/store';
+import { setAudioActive } from '@/services/audio-session';
+import {
+  preloadFeedback,
+  releaseFeedback,
+  silenceFeedback,
+  syncFeedbackVolume,
+} from '@/services/feedback';
+import { releaseMusic, syncGameplayMusic } from '@/services/music';
 import { palette } from '@/theme';
 
 SplashScreen.preventAutoHideAsync();
@@ -32,6 +40,44 @@ const navigationTheme = {
 };
 
 export default function RootLayout() {
+  const pathname = usePathname();
+  const currentPath = useRef(pathname);
+  useEffect(() => {
+    currentPath.current = pathname;
+    void syncGameplayMusic(pathname.startsWith('/play/') && usePuzzleStore.getState().isPaused);
+  }, [pathname]);
+  useEffect(() => {
+    setAudioActive(AppState.currentState === 'active');
+    preloadFeedback();
+    const sync = () => {
+      const settings = useSettingsStore.getState();
+      if (!settings.soundEnabled) silenceFeedback();
+      syncFeedbackVolume();
+      void syncGameplayMusic(
+        currentPath.current.startsWith('/play/') && usePuzzleStore.getState().isPaused,
+      );
+    };
+    sync();
+    const unsubscribeSettings = useSettingsStore.subscribe(sync);
+    const unsubscribePuzzle = usePuzzleStore.subscribe((next, previous) => {
+      if (next.isPaused !== previous.isPaused) sync();
+    });
+    const appState = AppState.addEventListener('change', (next) => {
+      setAudioActive(next === 'active');
+      if (next !== 'active') {
+        usePuzzleStore.getState().setPaused(true);
+        silenceFeedback();
+      }
+      sync();
+    });
+    return () => {
+      unsubscribeSettings();
+      unsubscribePuzzle();
+      appState.remove();
+      releaseFeedback();
+      releaseMusic();
+    };
+  }, []);
   useAdsBootstrap();
   useAnalyticsBootstrap();
   const reducedMotion = useSettingsStore((state) => state.reducedMotion);
