@@ -20,6 +20,9 @@ export function applyObjectiveProgress(
   objectives: readonly Objective[],
   update: {
     score: number;
+    items?: number;
+    layers?: number;
+    crystals?: number;
     removedOrbs: readonly Orb[];
   },
 ): Objective[] {
@@ -42,6 +45,8 @@ export function applyObjectiveProgress(
       };
     }
 
+    if (objective.kind !== 'collectColor')
+      return { ...objective, progress: objective.progress + (update[objective.kind] ?? 0) };
     const collected = update.removedOrbs
       .filter((orb) => orb.color === objective.color)
       .reduce((sum, orb) => sum + (orb.special === 'energy' ? ENERGY_ORB_COLLECT_VALUE : 1), 0);

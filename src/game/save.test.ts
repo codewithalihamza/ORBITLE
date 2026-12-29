@@ -39,6 +39,13 @@ describe('save and restore', () => {
     assert.equal(restored.lastPuzzleClaimDate, '2026-12-24');
   });
 
+  it('opens Eclipse Reach for players who cleared the original campaign', () => {
+    assert.equal(
+      restoreProgressSnapshot({ highestUnlocked: 100, starsByLevel: { '100': 2 } }).highestUnlocked,
+      101,
+    );
+    assert.equal(restoreProgressSnapshot({ highestUnlocked: 100 }).highestUnlocked, 100);
+  });
   it('repairs corrupt saves instead of unlocking the whole campaign', () => {
     const restored = restoreProgressSnapshot({
       highestUnlocked: 999,
@@ -49,7 +56,7 @@ describe('save and restore', () => {
       starsByLevel: { '1': 3 },
     });
 
-    assert.equal(restored.highestUnlocked, 100);
+    assert.equal(restored.highestUnlocked, 150);
     assert.equal(restored.coins, 0);
     assert.equal(restored.loginStreak, 0);
     assert.deepEqual(restored.unlockedThemeIds, ['classic']);

@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { createJSONStorage, persist } from 'zustand/middleware';
+import { createJSONStorage, persist, type PersistStorage } from 'zustand/middleware';
 import { useProgressStore } from './progress-store';
 
 import { getLevelById, createEngineLevelFromDefinition } from '@/game/data';
@@ -8,11 +8,11 @@ import {
   applyExtraMoves,
   applyHammer,
   applyMove,
-  applyRainbowOrb,
+  applyShuffle,
   clearSelectedConnection,
   createGameState,
 } from '@/game/engine/session';
-import { restoreAttemptSnapshot, serializeAttemptSnapshot } from '@/game/save';
+import { restoreAttemptSnapshot } from '@/game/save';
 import type {
   BoosterResult,
   CellPosition,
@@ -44,11 +44,42 @@ type PuzzleState = {
   setTargetingBooster: (value: TargetingBoosterId | null) => void;
   commitSelection: (connection?: Connection) => MoveResult | null;
   applyTargetedBooster: (position: CellPosition) => BoosterResult | null;
-  applyExtraMovesBooster: () => BoosterResult | null;
+  applyExtraMovesBooster: (id?: 'shuffle' | 'extraMoves') => BoosterResult | null;
   setGameState: (state: GameState) => void;
   setHasHydrated: (value: boolean) => void;
 };
 
+type Attempt = {
+  levelId: string | null;
+  isDailyChallenge: boolean;
+  gameState: GameState | null;
+  level: Level | null;
+};
+const json = createJSONStorage<Attempt>(() => zustandStorage)!;
+let lastAttempt: Attempt | undefined;
+// Pause, targeting and animation changes should never serialize the same board again.
+const attemptStorage: PersistStorage<Attempt> = {
+  ...json,
+  setItem(name, value) {
+    const next = value.state;
+    if (
+      lastAttempt &&
+      lastAttempt.gameState === next.gameState &&
+      lastAttempt.level === next.level &&
+      lastAttempt.isDailyChallenge === next.isDailyChallenge
+    )
+      return;
+    lastAttempt = next;
+    return Promise.resolve(json.setItem(name, value)).catch((error) => {
+      if (lastAttempt === next) lastAttempt = undefined;
+      throw error;
+    });
+  },
+  removeItem(name) {
+    lastAttempt = undefined;
+    return json.removeItem(name);
+  },
+};
 export const usePuzzleStore = create<PuzzleState>()(
   persist(
     (set, get) => ({
@@ -154,10 +185,7 @@ export const usePuzzleStore = create<PuzzleState>()(
         }
 
         if ((useProgressStore.getState().boosters[targeting] ?? 0) <= 0) return null;
-        const result =
-          targeting === 'hammer'
-            ? applyHammer(current, position)
-            : applyRainbowOrb(current, position);
+        const result = applyHammer(current, position, targeting);
         if (result.accepted && !useProgressStore.getState().consumeBooster(targeting)) return null;
         set({
           gameState: result.accepted ? result.state : current,
@@ -175,18 +203,18 @@ export const usePuzzleStore = create<PuzzleState>()(
         });
         return result;
       },
-      applyExtraMovesBooster: () => {
+      applyExtraMovesBooster: (id = 'extraMoves') => {
         const current = get().gameState;
         if (!current || current.status !== 'playing' || get().isPaused || get().isResolvingMove) {
           return null;
         }
 
-        if ((useProgressStore.getState().boosters.extraMoves ?? 0) <= 0) return null;
-        const result = applyExtraMoves(current);
-        if (result.accepted && !useProgressStore.getState().consumeBooster('extraMoves'))
-          return null;
+        if ((useProgressStore.getState().boosters[id] ?? 0) <= 0) return null;
+        const result = id === 'shuffle' ? applyShuffle(current) : applyExtraMoves(current);
+        if (result.accepted && !useProgressStore.getState().consumeBooster(id)) return null;
         set({
           gameState: result.accepted ? result.state : current,
+          isResolvingMove: id === 'shuffle' && result.accepted,
           lastInvalidReason: result.accepted ? null : result.reason,
           targetingBooster: null,
         });
@@ -197,7 +225,7 @@ export const usePuzzleStore = create<PuzzleState>()(
     }),
     {
       name: STORAGE_KEYS.attempt,
-      storage: createJSONStorage(() => zustandStorage),
+      storage: attemptStorage,
       partialize: (state) => {
         if (!state.level || !state.gameState) {
           return {
@@ -207,16 +235,11 @@ export const usePuzzleStore = create<PuzzleState>()(
             level: null,
           };
         }
-        const snapshot = serializeAttemptSnapshot({
-          levelId: state.level.id,
-          isDailyChallenge: state.isDailyChallenge,
-          gameState: state.gameState,
-        });
         return {
-          levelId: snapshot?.levelId ?? null,
-          isDailyChallenge: snapshot?.isDailyChallenge ?? false,
-          gameState: snapshot?.gameState ?? null,
-          level: snapshot ? state.level : null,
+          levelId: state.gameState.status === 'playing' ? state.level.id : null,
+          isDailyChallenge: state.isDailyChallenge,
+          gameState: state.gameState.status === 'playing' ? state.gameState : null,
+          level: state.gameState.status === 'playing' ? state.level : null,
         };
       },
       merge: (persisted, current) => {

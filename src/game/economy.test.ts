@@ -1,5 +1,16 @@
 /// <reference types="node" />
 
+import {
+  buy,
+  balance,
+  lives,
+  loseLife,
+  HEART_MS,
+  spin,
+  freshRewards,
+  restoreRewards,
+} from './rewards';
+
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
@@ -133,5 +144,38 @@ describe('level rewards and themes', () => {
     assert.deepEqual(unlocked, ['classic', 'aurora']);
     assert.equal(isThemeUnlocked(unlocked, 'ember'), false);
     assert.equal(getOrbTheme('missing').id, 'classic');
+  });
+});
+
+describe('local rewards', () => {
+  it('preserves partial heart time, caps recovery, and restores purchases', () => {
+    const t = 10000000;
+    const r = loseLife(loseLife(freshRewards(), t), t + 1000);
+    assert.equal(lives(r, t + HEART_MS - 1), 3);
+    assert.equal(lives(restoreRewards(r), t + HEART_MS), 4);
+    assert.equal(lives(r, t + HEART_MS * 6), 5);
+    const p = { ...createInitialProgress(500), rewards: r };
+    const full = buy(p, 'refill', t + 1000)!;
+    assert.equal(full.coins, 410);
+    assert.equal(buy({ ...p, ...full }, 'refill', t + 1000), null);
+  });
+  it('spends stars once, preserves ratings and enforces one-time offers', () => {
+    const p = { ...createInitialProgress(500), starsByLevel: { '1': 3 }, rewards: freshRewards() };
+    const q = { ...p, ...buy(p, 'small')! };
+    assert.equal(balance(q), 0);
+    assert.equal(q.starsByLevel['1'], 3);
+    assert.equal(q.coins, 560);
+    assert.equal(buy(q, 'small'), null);
+    const intro = { ...q, ...buy(q, 'offer')! };
+    assert.equal(intro.boosters.shuffle, 1);
+    assert.equal(buy(intro, 'offer'), null);
+  });
+  it('blocks repeated spins and clock rollback', () => {
+    const p = { ...createInitialProgress(0), rewards: freshRewards() };
+    const q = { ...p, ...spin(p, new Date(2026, 1, 2), () => 0)! };
+    assert.equal(q.coins, 20);
+    assert.equal(spin(q, new Date(2026, 1, 2)), null);
+    assert.equal(spin(q, new Date(2026, 1, 1)), null);
+    assert.ok(spin(q, new Date(2026, 1, 3)));
   });
 });

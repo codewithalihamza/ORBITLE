@@ -89,7 +89,9 @@ export default function LevelCompleteScreen() {
             <GameText variant="subtitle">Score {result?.score ?? bestScore}</GameText>
             <GameText variant="body" color={palette.textMuted}>
               High score {bestScore}
-              {result ? ` · ${result.movesRemaining} moves to spare` : ''}
+              {result
+                ? ` · ${result.movesRemaining} moves to spare · +${result.movesRemaining * 50} energy`
+                : ''}
             </GameText>
             {showCoinBurst ? (
               <CoinRewardAnimation amount={result?.coinsAwarded ?? 0} active />

@@ -16,13 +16,12 @@ import { loginRewardForStreak } from '@/game/daily';
 import { useStoresHydrated } from '@/game/hooks';
 import { playFeedback } from '@/services';
 import { isLowMemoryDevice } from '@/services/device-profile';
-import { useProgressStore, useSettingsStore } from '@/store';
+import { useProgressStore } from '@/store';
 import { palette, spacing } from '@/theme';
 import { usePressGuard } from '@/hooks/use-press-guard';
 
 export default function HomeScreen() {
   const router = useRouter();
-  const tutorialCompleted = useSettingsStore((state) => state.tutorialCompleted);
   const hydrated = useStoresHydrated();
   const { width, height } = useWindowDimensions();
   const lastPlayedLevelId = useProgressStore((state) => state.lastPlayedLevelId);
@@ -172,9 +171,7 @@ export default function HomeScreen() {
               size={veryCompact ? 'lg' : 'xl'}
               disabled={!hydrated}
               onPress={() => {
-                router.push(
-                  tutorialCompleted ? `/play/${continueLevelId}` : '/how-to-play?onboarding=true',
-                );
+                router.push('/levels');
               }}
             />
             <GameButton

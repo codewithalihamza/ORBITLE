@@ -1,6 +1,9 @@
 import { DEFAULT_ORB_COLORS } from './constants';
 import {
   cloneBoard,
+  createOrb,
+  ensurePlayableBoard,
+  shuffleBoardColors,
   generateBoard,
   getCell,
   isRainbowOrb,
@@ -21,7 +24,7 @@ import {
   checkLevelCompletion,
   cloneObjectives,
 } from './objectives';
-import { applyGravity, refillBoard, removeConnectedOrbs } from './resolve';
+import { applyGravity, refillBoard } from './resolve';
 import { createSeededRng, normalizeSeed } from './rng';
 import { calculateScore, countEnergyOrbs } from './score';
 import { EXTRA_MOVES_AMOUNT } from '../boosters';
@@ -85,6 +88,28 @@ export function createGameState(level: Level): GameState {
     energyOrbChance: level.energyOrbChance,
   });
 
+  const free = board.cells.flat().filter(isSelectableCell);
+  for (const objective of level.objectives) {
+    if (objective.kind === 'crystals')
+      for (const cell of board.cells.flat()) if (cell.obstacle) cell.crystal = true;
+    if (objective.kind === 'items' || objective.kind === 'layers') {
+      const count = objective.kind === 'items' ? objective.target : objective.target / 2;
+      for (let i = 0; i < count; i++) {
+        const cell = free[Math.floor(((i + 0.5) * free.length) / count)];
+        if (cell) {
+          if (objective.kind === 'items') cell.item = true;
+          else cell.layers = 2;
+        }
+      }
+    }
+  }
+  if (Number(level.id) >= 14) {
+    const ice = board.cells.flat().find((c) => c.locked);
+    if (ice) {
+      ice.frozen = true;
+      ice.lockHits = 2;
+    }
+  }
   return {
     levelId: level.id,
     board,
@@ -243,79 +268,138 @@ export function applyMove(
     cells: path.map((position) => ({ row: position.row, col: position.col })),
     color: validation.color,
   };
-  const removedOrbs = collectOrbs(state, resolvedConnection);
-  const scoreGained = calculateScore(resolvedConnection, countEnergyOrbs(removedOrbs));
-  const cleared = removeConnectedOrbs(state.board, resolvedConnection);
-  const settled = settleBoard({ ...state, board: cleared }, resolvedConnection.cells);
 
-  const nextScore = state.score + scoreGained;
-  const nextState = withStatus({
-    ...cloneGameState(state),
-    board: settled.board,
-    score: nextScore,
-    movesUsed: state.movesUsed + 1,
-    movesRemaining: Math.max(0, state.movesRemaining - 1),
-    objectives: applyObjectiveProgress(state.objectives, {
-      score: nextScore,
-      removedOrbs,
-    }),
+  return detonate(state, resolvedConnection);
+}
+
+export function specialFor(length: number) {
+  return length >= 10
+    ? 'galaxy'
+    : length >= 8
+      ? 'rainbow'
+      : length >= 6
+        ? 'nova'
+        : length >= 4
+          ? 'lightning'
+          : undefined;
+}
+
+function detonate(
+  state: GameState,
+  connection: Connection,
+  tool?: 'hammer' | 'strike' | 'rainbow',
+): MoveResult {
+  const board = cloneBoard(state.board);
+  const all = board.cells.flat();
+  const hits = new Set<(typeof all)[number]>();
+  const first = connection.cells[0]!;
+  for (const p of connection.cells) hits.add(getCell(board, p)!);
+  let blasts = 0;
+  // Set iteration visits newly added cells once, even for overlapping blasts.
+  for (const cell of hits) {
+    const kinds = [cell.orb?.special];
+    if (cell.row === first.row && cell.col === first.col && tool && tool !== 'hammer')
+      kinds.push(tool === 'strike' ? 'lightning' : 'rainbow');
+    for (const kind of kinds) {
+      if (!kind || kind === 'energy') continue;
+      blasts++;
+      for (const other of all) {
+        if (!isSelectableCell(other)) continue;
+        const dx = Math.abs(other.col - cell.col),
+          dy = Math.abs(other.row - cell.row);
+        if (
+          kind === 'galaxy' ||
+          (kind === 'lightning' && (!dx || !dy)) ||
+          (kind === 'nova' && dx <= 1 && dy <= 1) ||
+          (kind === 'rainbow' && other.orb?.color === (connection.color ?? cell.orb?.color))
+        )
+          hits.add(other);
+      }
+    }
+  }
+  const cells = [...hits];
+  const removedOrbs = collectOrbs(state, { cells, color: connection.color });
+  let items = 0,
+    layers = 0;
+  for (const c of cells) {
+    c.orb = null;
+    if (c.item) {
+      items++;
+      c.item = false;
+    }
+    if (c.layers) {
+      layers++;
+      c.layers--;
+    }
+  }
+  const length = connection.cells.length;
+  const special = !tool && specialFor(length);
+  const tail = getCell(board, connection.cells[length - 1]!)!;
+  if (special) tail.orb = createOrb(board, connection.color ?? removedOrbs[0]!.color, special);
+  const settled = settleBoard({ ...state, board }, cells);
+  const crystals = all.filter((c) => c.crystal && !getCell(settled.board, c)?.crystal).length;
+  const combo = tool ? 1 : special || blasts ? Math.min(5, (state.combo ?? 0) + 1) : 0;
+  const base = tool ? 10 : calculateScore(connection, countEnergyOrbs(removedOrbs));
+  const multiplier = 1 + Math.max(0, combo - 1) * 0.25 + Math.max(0, blasts - 1) * 0.25;
+  const scoreGained = Math.round((base + (hits.size - length) * 25) * multiplier);
+  const score = state.score + scoreGained;
+  const objectives = applyObjectiveProgress(state.objectives, {
+    score,
+    removedOrbs,
+    items,
+    layers,
+    crystals,
+  });
+  const next = withStatus({
+    ...state,
+    ...settled,
+    objectives,
+    score,
+    combo: tool ? state.combo : combo,
+    multiplier,
+    blasts,
+    movesUsed: state.movesUsed + (tool ? 0 : 1),
+    movesRemaining: Math.max(0, state.movesRemaining - (tool ? 0 : 1)),
     selectedConnection: createEmptyConnection(),
-    rngState: settled.rngState,
   });
 
   return {
     accepted: true,
     reason: null,
-    scoreGained,
-    removedCount: removedOrbs.length,
-    state: nextState,
+    state: next,
+    scoreGained: next.score - state.score,
+    removedCount: hits.size,
   };
 }
 
-export function applyHammer(state: GameState, position: CellPosition): BoosterResult {
-  if (state.status !== 'playing') {
-    return rejectBooster(state, 'levelOver');
-  }
-
+export function applyHammer(
+  state: GameState,
+  position: CellPosition,
+  tool: 'hammer' | 'strike' | 'rainbow' = 'hammer',
+): BoosterResult {
+  if (state.status !== 'playing') return rejectBooster(state, 'levelOver');
   const cell = getCell(state.board, position);
-  if (!isSelectableCell(cell) || !cell?.orb) {
-    return rejectBooster(state, 'invalidTarget');
-  }
-
-  const removedOrb = cell.orb.special
-    ? { ...cell.orb }
-    : { id: cell.orb.id, color: cell.orb.color };
-  const nextBoard = cloneBoard(state.board);
-  const target = getCell(nextBoard, position);
-  if (!target) {
-    return rejectBooster(state, 'invalidTarget');
-  }
-  target.orb = null;
-
-  const settled = settleBoard({ ...state, board: nextBoard }, [position]);
-  const scoreGained = 10;
-  const nextScore = state.score + scoreGained;
-  const nextState = withStatus({
-    ...cloneGameState(state),
-    board: settled.board,
-    score: nextScore,
-    objectives: applyObjectiveProgress(state.objectives, {
-      score: nextScore,
-      removedOrbs: [removedOrb],
-    }),
-    selectedConnection: createEmptyConnection(),
-    rngState: settled.rngState,
-  });
-
+  if (!cell?.orb || !isSelectableCell(cell)) return rejectBooster(state, 'invalidTarget');
+  const result = detonate(state, { cells: [position], color: cell.orb.color }, tool);
+  return { ...result, reason: null };
+}
+export function applyShuffle(state: GameState): BoosterResult {
+  if (state.status !== 'playing') return rejectBooster(state, 'levelOver');
+  const rng = createSeededRng(state.rngState);
+  const board = ensurePlayableBoard(shuffleBoardColors(state.board, rng), rng, state.colors);
   return {
     accepted: true,
     reason: null,
-    scoreGained,
-    removedCount: 1,
-    state: nextState,
+    removedCount: 0,
+    scoreGained: 0,
+    state: {
+      ...state,
+      board,
+      rngState: rng.getState(),
+      selectedConnection: createEmptyConnection(),
+    },
   };
 }
-
 export function applyRainbowOrb(state: GameState, position: CellPosition): BoosterResult {
   if (state.status !== 'playing') {
     return rejectBooster(state, 'levelOver');

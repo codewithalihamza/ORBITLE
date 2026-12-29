@@ -4,7 +4,7 @@ import { Easing, runOnJS, useSharedValue, withDelay, withTiming } from 'react-na
 
 import { cellCenter, type GridLayout } from '@/game/engine/grid-layout';
 import { usePuzzleStore } from '@/store/puzzle-store';
-import type { Board, CellPosition, OrbColor } from '@/game/types';
+import type { Board, OrbColor } from '@/game/types';
 
 export type OrbSprite = {
   id: string;
@@ -12,7 +12,7 @@ export type OrbSprite = {
   row: number;
   col: number;
   locked: boolean;
-  special?: 'energy' | 'rainbow';
+  special?: import('@/game/types/engine').SpecialOrbKind;
 };
 
 export type TransitionSnapshot = Record<
@@ -20,7 +20,7 @@ export type TransitionSnapshot = Record<
   {
     x: number;
     y: number;
-    opacity: number;
+
     scale: number;
   }
 >;
@@ -49,14 +49,14 @@ function collectSprites(board: Board): OrbSprite[] {
   return sprites;
 }
 
-function snapshotFromBoard(board: Board, layout: GridLayout): TransitionSnapshot {
+function snapshotFromBoard(sprites: OrbSprite[], layout: GridLayout): TransitionSnapshot {
   const snapshot: TransitionSnapshot = {};
-  for (const sprite of collectSprites(board)) {
+  for (const sprite of sprites) {
     const center = cellCenter(layout, { row: sprite.row, col: sprite.col });
     snapshot[sprite.id] = {
       x: center.x,
       y: center.y,
-      opacity: 1,
+
       scale: 1,
     };
   }
@@ -69,19 +69,19 @@ export function useOrbTransition(board: Board, layout: GridLayout, reducedMotion
   const progress = useSharedValue(1);
   const fromSnapshot = useSharedValue<TransitionSnapshot>({});
   const toSnapshot = useSharedValue<TransitionSnapshot>({});
-  const poppingIds = useSharedValue<string[]>([]);
+
   const popProgress = useSharedValue(1);
   const previousBoard = useRef(board);
 
   const syncStatic = useCallback(() => {
-    const snapshot = snapshotFromBoard(board, layout);
+    const snapshot = snapshotFromBoard(sprites, layout);
     fromSnapshot.value = snapshot;
     toSnapshot.value = snapshot;
     progress.value = 1;
     popProgress.value = 1;
-    poppingIds.value = [];
+
     setBurstSprites([]);
-  }, [board, fromSnapshot, layout, popProgress, poppingIds, progress, toSnapshot]);
+  }, [fromSnapshot, layout, popProgress, sprites, progress, toSnapshot]);
 
   const clearBurst = useCallback(() => {
     setBurstSprites([]);
@@ -104,18 +104,19 @@ export function useOrbTransition(board: Board, layout: GridLayout, reducedMotion
 
     const previous = previousBoard.current;
     if (previous === board) {
+      finishTransition();
       syncStatic();
       return;
     }
 
     const previousSprites = collectSprites(previous);
-    const nextSprites = collectSprites(board);
+    const nextSprites = sprites;
     const previousIds = new Set(previousSprites.map((sprite) => sprite.id));
     const nextIds = new Set(nextSprites.map((sprite) => sprite.id));
 
     const removed = previousSprites.filter((sprite) => !nextIds.has(sprite.id));
-    const from = snapshotFromBoard(previous, layout);
-    const to = snapshotFromBoard(board, layout);
+    const from = snapshotFromBoard(previousSprites, layout);
+    const to = snapshotFromBoard(sprites, layout);
 
     for (const sprite of nextSprites) {
       if (!previousIds.has(sprite.id)) {
@@ -123,8 +124,8 @@ export function useOrbTransition(board: Board, layout: GridLayout, reducedMotion
         from[sprite.id] = {
           x: target.x,
           y: layout.originY - layout.cellSize * (board.rows - sprite.row),
-          opacity: 0,
-          scale: 0.85,
+
+          scale: 0.02,
         };
       }
     }
@@ -132,16 +133,17 @@ export function useOrbTransition(board: Board, layout: GridLayout, reducedMotion
     fromSnapshot.value = from;
     toSnapshot.value = to;
     progress.value = 0;
-    poppingIds.value = removed.map((sprite) => sprite.id);
+
     popProgress.value = 0;
     setBurstSprites(removed);
 
+    const cascade = removed.some((s) => s.special && s.special !== 'energy');
     progress.value = withDelay(
-      removed.length ? 140 : 0,
+      removed.length ? (cascade ? 155 : 105) : 0,
       withTiming(
         1,
         {
-          duration: 240,
+          duration: 220,
           easing: Easing.out(Easing.back(1.08)),
         },
         (finished) => {
@@ -151,7 +153,7 @@ export function useOrbTransition(board: Board, layout: GridLayout, reducedMotion
     );
     popProgress.value = withDelay(
       20,
-      withTiming(1, { duration: 140, easing: Easing.in(Easing.cubic) }, (finished) => {
+      withTiming(1, { duration: cascade ? 235 : 145, easing: Easing.linear }, (finished) => {
         if (finished) runOnJS(clearBurst)();
       }),
     );
@@ -163,7 +165,7 @@ export function useOrbTransition(board: Board, layout: GridLayout, reducedMotion
     finishTransition,
     fromSnapshot,
     layout,
-    poppingIds,
+    sprites,
     popProgress,
     progress,
     reducedMotion,
@@ -179,15 +181,15 @@ export function useOrbTransition(board: Board, layout: GridLayout, reducedMotion
 
   return {
     sprites: renderSprites,
-    bursts: reducedMotion ? [] : burstSprites.slice(0, 12),
+    bursts: reducedMotion
+      ? []
+      : burstSprites
+          .filter((s, i) => s.special || i % Math.ceil(burstSprites.length / 9) === 0)
+          .slice(0, 14),
     progress,
     popProgress,
-    poppingIds,
+    activeIds,
     fromSnapshot,
     toSnapshot,
   };
-}
-
-export function cellIsSelected(position: CellPosition, selected: readonly CellPosition[]): boolean {
-  return selected.some((cell) => cell.row === position.row && cell.col === position.col);
 }

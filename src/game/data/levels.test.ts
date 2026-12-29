@@ -15,17 +15,17 @@ function obstacleCount(levelId: string, kind: 'locked' | 'blocker'): number {
 }
 
 describe('level catalog', () => {
-  it('defines 100 sequential campaign levels', () => {
+  it('defines 150 sequential campaign levels', () => {
     assert.equal(LEVELS.length, LEVEL_COUNT);
-    assert.equal(LEVELS.length, 100);
+    assert.equal(LEVELS.length, 150);
 
     const ids = LEVELS.map((level) => level.id);
     assert.deepEqual(
       ids,
-      Array.from({ length: 100 }, (_, index) => String(index + 1)),
+      Array.from({ length: 150 }, (_, index) => String(index + 1)),
     );
-    assert.equal(new Set(ids).size, 100);
-    assert.equal(new Set(LEVELS.map((level) => level.name)).size, 100);
+    assert.equal(new Set(ids).size, 150);
+    assert.equal(new Set(LEVELS.map((level) => level.name)).size, 150);
   });
 
   it('gives every level the required configuration fields', () => {
@@ -131,6 +131,7 @@ describe('level catalog', () => {
     );
     assert.equal(first.board.rows, definition.rows);
     assert.equal(getNextLevelId('12'), '13');
-    assert.equal(getNextLevelId('100'), undefined);
+    assert.equal(getNextLevelId('100'), '101');
+    assert.equal(getNextLevelId('150'), undefined);
   });
 });

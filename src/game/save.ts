@@ -120,7 +120,11 @@ export function restoreProgressSnapshot(saved: unknown): PersistedProgressSnapsh
 
   return {
     saveVersion: SAVE_VERSION,
-    highestUnlocked: clampUnlocked(asFiniteNumber(saved.highestUnlocked, fallback.highestUnlocked)),
+    highestUnlocked:
+      saved.highestUnlocked === 100 &&
+      (completedLevelIds.includes('100') || completedFromStars.includes('100'))
+        ? 101
+        : clampUnlocked(asFiniteNumber(saved.highestUnlocked, fallback.highestUnlocked)),
     starsByLevel: Object.fromEntries(
       Object.entries(starsByLevel).map(([id, stars]) => [id, Math.min(3, Math.trunc(stars))]),
     ),
@@ -196,7 +200,12 @@ export function isRestorableGameState(value: unknown): value is GameState {
         cell.col !== col ||
         typeof cell.obstacle !== 'boolean' ||
         typeof cell.locked !== 'boolean' ||
-        !nonnegativeInteger(cell.lockHits)
+        !nonnegativeInteger(cell.lockHits) ||
+        (cell.layers !== undefined &&
+          (!nonnegativeInteger(cell.layers) || Number(cell.layers) > 2)) ||
+        [cell.item, cell.crystal, cell.frozen].some(
+          (v) => v !== undefined && typeof v !== 'boolean',
+        )
       )
         return false;
       if (cell.orb === null) {
@@ -210,7 +219,8 @@ export function isRestorableGameState(value: unknown): value is GameState {
           !orb.id ||
           ids.has(orb.id) ||
           !isOrbColor(orb.color) ||
-          (orb.special !== undefined && orb.special !== 'energy' && orb.special !== 'rainbow')
+          (orb.special !== undefined &&
+            !['energy', 'rainbow', 'lightning', 'nova', 'galaxy'].includes(String(orb.special)))
         )
           return false;
         const ordinal = /^orb-(\d+)$/.exec(orb.id);
@@ -225,7 +235,9 @@ export function isRestorableGameState(value: unknown): value is GameState {
       (objective: unknown) =>
         isRecord(objective) &&
         typeof objective.id === 'string' &&
-        ['score', 'collectColor', 'clearOrbs'].includes(objective.kind as string) &&
+        ['score', 'collectColor', 'clearOrbs', 'items', 'layers', 'crystals'].includes(
+          objective.kind as string,
+        ) &&
         nonnegativeInteger(objective.target) &&
         objective.target > 0 &&
         nonnegativeInteger(objective.progress) &&
@@ -234,6 +246,8 @@ export function isRestorableGameState(value: unknown): value is GameState {
   )
     return false;
   return (
+    (value.combo === undefined || (nonnegativeInteger(value.combo) && Number(value.combo) <= 5)) &&
+    (value.multiplier === undefined || Number.isFinite(value.multiplier)) &&
     nonnegativeInteger(value.score) &&
     nonnegativeInteger(value.movesUsed) &&
     nonnegativeInteger(value.movesRemaining) &&

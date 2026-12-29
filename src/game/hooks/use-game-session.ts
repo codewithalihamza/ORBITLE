@@ -1,11 +1,18 @@
-import { useEffect } from 'react';
+import { isBoosterId, isTargetingBooster } from '@/game/boosters';
+import { lives } from '@/game/rewards';
+import { useEffect, useRef } from 'react';
 
 import { getLevelById } from '@/game/data';
 import { createEngineLevelFromDefinition } from '@/game/data/puzzle-config';
 import { trackLevelStarted } from '@/services/analytics';
 import { useProgressStore, usePuzzleStore, useSessionStore } from '@/store';
 
-export function useGameSession(levelId: string | undefined, isDailyChallenge = false) {
+export function useGameSession(
+  levelId: string | undefined,
+  isDailyChallenge = false,
+  booster?: string,
+) {
+  const applied = useRef<string | null>(null);
   const startSession = useSessionStore((state) => state.startSession);
   const endSession = useSessionStore((state) => state.endSession);
   const consumePendingContinue = useSessionStore((state) => state.consumePendingContinue);
@@ -41,6 +48,18 @@ export function useGameSession(levelId: string | undefined, isDailyChallenge = f
     } else {
       startPuzzle(createEngineLevelFromDefinition(level), isDailyChallenge);
     }
+    const progress = useProgressStore.getState();
+    if (
+      applied.current !== level.id &&
+      booster &&
+      isBoosterId(booster) &&
+      lives(progress.rewards) &&
+      progress.boosters[booster]
+    ) {
+      applied.current = level.id;
+      if (isTargetingBooster(booster)) restored.setTargetingBooster(booster);
+      else restored.applyExtraMovesBooster(booster);
+    }
     startSession(level.id, isDailyChallenge);
     markLevelOpened(level.id);
     void trackLevelStarted({
@@ -53,6 +72,7 @@ export function useGameSession(levelId: string | undefined, isDailyChallenge = f
       endSession();
     };
   }, [
+    booster,
     consumePendingContinue,
     endSession,
     isDailyChallenge,

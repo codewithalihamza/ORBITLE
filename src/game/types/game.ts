@@ -1,6 +1,6 @@
 import type { LevelObstacle, Objective, OrbColor, SpecialOrbSpawn } from './engine';
 
-export type ChapterId = 'spark' | 'drift' | 'corona' | 'nova';
+export type ChapterId = 'spark' | 'drift' | 'corona' | 'nova' | 'eclipse';
 
 export type LevelId = string;
 

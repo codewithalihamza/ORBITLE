@@ -62,11 +62,25 @@ export default function RootLayout() {
     const unsubscribePuzzle = usePuzzleStore.subscribe((next, previous) => {
       if (next.isPaused !== previous.isPaused) sync();
     });
+    let autoPaused: string | undefined;
     const appState = AppState.addEventListener('change', (next) => {
       setAudioActive(next === 'active');
       if (next !== 'active') {
-        usePuzzleStore.getState().setPaused(true);
+        const puzzle = usePuzzleStore.getState();
+        if (
+          currentPath.current.startsWith('/play/') &&
+          !puzzle.isPaused &&
+          puzzle.gameState?.status === 'playing'
+        ) {
+          autoPaused = puzzle.gameState.levelId;
+          puzzle.setPaused(true);
+        }
         silenceFeedback();
+      } else if (autoPaused) {
+        const puzzle = usePuzzleStore.getState();
+        if (currentPath.current.startsWith('/play/') && puzzle.gameState?.levelId === autoPaused)
+          puzzle.setPaused(false);
+        autoPaused = undefined;
       }
       sync();
     });

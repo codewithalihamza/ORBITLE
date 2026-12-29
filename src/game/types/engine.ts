@@ -1,10 +1,11 @@
 export type OrbColor = 'cyan' | 'violet' | 'pink' | 'orange' | 'yellow';
 
-export type ObjectiveKind = 'score' | 'collectColor' | 'clearOrbs';
+export type ObjectiveKind =
+  'score' | 'collectColor' | 'clearOrbs' | 'items' | 'layers' | 'crystals';
 
 export type LevelStatus = 'playing' | 'completed' | 'failed';
 
-export type SpecialOrbKind = 'energy' | 'rainbow';
+export type SpecialOrbKind = 'energy' | 'rainbow' | 'lightning' | 'nova' | 'galaxy';
 
 export type ObstacleKind = 'blocker' | 'locked';
 
@@ -36,6 +37,10 @@ export interface Cell {
   obstacle: boolean;
   locked: boolean;
   lockHits: number;
+  frozen?: boolean;
+  layers?: number;
+  item?: boolean;
+  crystal?: boolean;
 }
 
 export interface Board {
@@ -93,6 +98,9 @@ export interface Level {
 }
 
 export interface GameState {
+  combo?: number;
+  multiplier?: number;
+  blasts?: number;
   levelId: string;
   board: Board;
   colors: OrbColor[];

@@ -1,3 +1,5 @@
+import { HeartMeter } from '@/components/game/mission';
+import { lives } from '@/game/rewards';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { BackHandler, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
@@ -48,15 +50,20 @@ function invalidCopy(reason: string | null): string | null {
 
 export default function PlayScreen() {
   const router = useRouter();
-  const { levelId, mode } = useLocalSearchParams<{ levelId: string; mode?: string }>();
+  const { levelId, mode, booster } = useLocalSearchParams<{
+    levelId: string;
+    mode?: string;
+    booster?: string;
+  }>();
   const resolvedLevelId = Array.isArray(levelId) ? levelId[0] : levelId;
   const resolvedMode = Array.isArray(mode) ? mode[0] : mode;
   const isDailyChallenge = resolvedMode === 'daily';
   const hydrated = useStoresHydrated();
   const selectedThemeId = useProgressStore((state) => state.selectedThemeId);
   const { tones } = getOrbTheme(selectedThemeId);
+  const rewards = useProgressStore((s) => s.rewards);
   const [focused, setFocused] = useState(true);
-  const { level, unlocked } = useGameSession(resolvedLevelId, isDailyChallenge);
+  const { level, unlocked } = useGameSession(resolvedLevelId, isDailyChallenge, booster);
   const maxBoardSize = useBoardSize();
   const [boardArea, setBoardArea] = useState<{ width: number; height: number } | null>(null);
   const boardSize = boardArea
@@ -88,7 +95,7 @@ export default function PlayScreen() {
   }, [resolvedLevelId]);
 
   useEffect(() => {
-    if (!level || !gameState || recordedResult.current) {
+    if (!level || !gameState || level.id !== gameState.levelId || recordedResult.current) {
       return;
     }
 
@@ -97,7 +104,7 @@ export default function PlayScreen() {
       recordLevelResult({
         levelId: level.id,
         stars,
-        score: gameState.score,
+        score: gameState.score + gameState.movesRemaining * 50,
         movesRemaining: gameState.movesRemaining,
       });
       if (dailyChallenge) {
@@ -179,8 +186,8 @@ export default function PlayScreen() {
       router.push('/shop');
       return;
     }
-    if (id === 'extraMoves') {
-      const result = applyExtraMovesBooster();
+    if (id === 'extraMoves' || id === 'shuffle') {
+      const result = applyExtraMovesBooster(id);
       if (result?.accepted) {
         playFeedback('booster');
         return;
@@ -241,6 +248,22 @@ export default function PlayScreen() {
     );
   }
 
+  if (!gameState || gameState.levelId !== level.id)
+    return (
+      <Screen>
+        <View style={styles.center} />
+      </Screen>
+    );
+  if (!lives(rewards) && gameState.status === 'playing')
+    return (
+      <Screen>
+        <View style={styles.center}>
+          <HeartMeter />
+          <GameButton label="Refill hearts" onPress={() => router.push('/shop')} />
+          <GameButton variant="ghost" label="World map" onPress={() => router.replace('/levels')} />
+        </View>
+      </Screen>
+    );
   const objectives = gameState?.objectives ?? [];
   const hint = invalidCopy(lastInvalidReason);
 

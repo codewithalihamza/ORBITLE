@@ -1,12 +1,13 @@
+import { Markers } from './markers';
 import { memo, useCallback, useEffect, useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { Canvas, Group, Path, RoundedRect, Skia } from '@shopify/react-native-skia';
+import { Canvas, Circle, Group, Path, RoundedRect, Skia } from '@shopify/react-native-skia';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import { runOnJS, useDerivedValue, useSharedValue } from 'react-native-reanimated';
 
 import { OrbBurst } from './orb-burst';
 import { PuzzleOrb } from './puzzle-orb';
-import { cellIsSelected, useOrbTransition } from './use-orb-transition';
+import { useOrbTransition } from './use-orb-transition';
 import { isSelectableCell } from '@/game/engine/board';
 import {
   cellCenter,
@@ -44,10 +45,7 @@ function PuzzleBoardCanvasComponent({ size }: PuzzleBoardCanvasProps) {
     [gameState?.board.cols, gameState?.board.rows, size],
   );
   const board = gameState?.board;
-  const selection = useSelectionStore((state) => state.connection);
-  const selectedCells = selection.cells;
-  const connectionColor = selection.color;
-
+  const strokeColor = useSharedValue<string>(palette.cyan);
   const layoutMetrics = useSharedValue({
     originX: layout.originX,
     originY: layout.originY,
@@ -72,9 +70,14 @@ function PuzzleBoardCanvasComponent({ size }: PuzzleBoardCanvasProps) {
     };
   }, [layout, layoutMetrics]);
 
-  useEffect(() => {
-    selectionShared.value = selectedCells.map((cell) => ({ row: cell.row, col: cell.col }));
-  }, [selectedCells, selectionShared]);
+  useEffect(
+    () =>
+      useSelectionStore.subscribe(({ connection }) => {
+        selectionShared.value = connection.cells;
+        strokeColor.value = connection.color ? theme.tones[connection.color].mid : palette.cyan;
+      }),
+    [selectionShared, strokeColor, theme],
+  );
 
   useEffect(() => {
     clearSelection();
@@ -89,14 +92,7 @@ function PuzzleBoardCanvasComponent({ size }: PuzzleBoardCanvasProps) {
     }
   }, [clearSelection, isDragging, isPaused, selectionShared, targetingBooster]);
 
-  const transition = useOrbTransition(board ?? createEmptyFallbackBoard(), layout, reducedMotion);
-
-  const strokeColor = useMemo(() => {
-    if (!connectionColor) {
-      return palette.cyan;
-    }
-    return theme.tones[connectionColor].mid;
-  }, [connectionColor, theme]);
+  const transition = useOrbTransition(board ?? EMPTY_BOARD, layout, reducedMotion);
 
   const connectionPath = useDerivedValue(() => {
     'worklet';
@@ -185,15 +181,8 @@ function PuzzleBoardCanvasComponent({ size }: PuzzleBoardCanvasProps) {
       ) {
         return;
       }
-      for (const cell of cells) {
-        if (!isSelectableCell(board.cells[cell.row]?.[cell.col])) {
-          continue;
-        }
-        if (tryExtendSelection(board, cell)) {
-          const nextLength = useSelectionStore.getState().connection.cells.length;
-          playFeedback('connection', nextLength);
-        }
-      }
+      if (tryExtendSelection(board, cells))
+        playFeedback('connection', useSelectionStore.getState().connection.cells.length);
     },
     [board, gameState?.status, isPaused, isResolvingMove, targetingBooster, tryExtendSelection],
   );
@@ -220,8 +209,8 @@ function PuzzleBoardCanvasComponent({ size }: PuzzleBoardCanvasProps) {
       const result = commitSelection(useSelectionStore.getState().connection);
       clearSelection();
       if (result?.accepted) {
-        if (result.removedCount >= COMBO_CHAIN_LENGTH) {
-          playFeedback('combo');
+        if (result.state.blasts || result.removedCount >= COMBO_CHAIN_LENGTH) {
+          playFeedback('combo', result.state.blasts ?? 0);
         } else {
           playFeedback('moveSuccess');
         }
@@ -334,22 +323,24 @@ function PuzzleBoardCanvasComponent({ size }: PuzzleBoardCanvasProps) {
               color={palette.deep}
             />
             <Group>{cellTiles}</Group>
-            {selectedCells.length > 0 ? (
-              <Path
-                path={connectionPath}
-                style="stroke"
-                strokeWidth={layout.cellSize * 0.11}
-                color={strokeColor}
-                strokeCap="round"
-                strokeJoin="round"
-                opacity={0.92}
-              />
-            ) : null}
-            {transition.bursts.map((sprite) => {
+
+            <Path
+              path={connectionPath}
+              style="stroke"
+              strokeWidth={layout.cellSize * 0.11}
+              color={strokeColor}
+              strokeCap="round"
+              strokeJoin="round"
+              opacity={0.92}
+            />
+            {transition.bursts.map((sprite, index) => {
               const center = cellCenter(layout, sprite);
               return (
                 <OrbBurst
                   key={`burst-${sprite.id}`}
+                  special={sprite.special}
+                  size={size}
+                  delay={index * 0.027}
                   x={center.x}
                   y={center.y}
                   radius={layout.orbRadius}
@@ -359,7 +350,6 @@ function PuzzleBoardCanvasComponent({ size }: PuzzleBoardCanvasProps) {
               );
             })}
             {transition.sprites.map((sprite) => {
-              const selected = cellIsSelected({ row: sprite.row, col: sprite.col }, selectedCells);
               return (
                 <PuzzleOrb
                   key={sprite.id}
@@ -368,24 +358,50 @@ function PuzzleBoardCanvasComponent({ size }: PuzzleBoardCanvasProps) {
                   radius={layout.orbRadius}
                   motionProgress={transition.progress}
                   popProgress={transition.popProgress}
-                  poppingIds={transition.poppingIds}
+                  popping={!transition.activeIds.has(sprite.id)}
                   fromSnapshot={transition.fromSnapshot}
                   toSnapshot={transition.toSnapshot}
-                  selected={selected}
-                  reducedMotion={reducedMotion}
+
                   locked={sprite.locked}
                   special={sprite.special}
                   tone={theme.tones[sprite.color]}
                 />
               );
             })}
+            <SelectionRings layout={layout} />
           </Canvas>
+          <Markers
+            board={board}
+            layout={layout}
+            busy={isPaused || isResolvingMove || !!targetingBooster}
+          />
         </View>
       </GestureDetector>
     </View>
   );
 }
 
+function SelectionRings({ layout }: { layout: ReturnType<typeof createGridLayout> }) {
+  const cells = useSelectionStore((s) => s.connection.cells);
+  return (
+    <Group>
+      {cells.map((c) => {
+        const { x, y } = cellCenter(layout, c);
+        return (
+          <Circle
+            key={c.row * layout.cols + c.col}
+            cx={x}
+            cy={y}
+            r={layout.orbRadius * 1.12}
+            color="#ffffdc"
+            style="stroke"
+            strokeWidth={2.6}
+          />
+        );
+      })}
+    </Group>
+  );
+}
 function createEmptyFallbackBoard() {
   return {
     rows: 7,
@@ -404,6 +420,7 @@ function createEmptyFallbackBoard() {
   };
 }
 
+const EMPTY_BOARD = createEmptyFallbackBoard();
 export const PuzzleBoardCanvas = memo(PuzzleBoardCanvasComponent);
 
 const styles = StyleSheet.create({

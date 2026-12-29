@@ -1,5 +1,8 @@
 /// <reference types="node" />
 
+import { LEVELS } from '../data/levels';
+import { createEngineLevelFromDefinition } from '../data/puzzle-config';
+
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
@@ -8,6 +11,7 @@ import {
   cloneBoard,
   createBoardFromGrid,
   generateBoard,
+  findHint,
   hasValidMove,
   isBoardFilled,
   unlockAdjacentLocks,
@@ -19,6 +23,8 @@ import { applyGravity, refillBoard, removeConnectedOrbs } from './resolve';
 import { calculateScore } from './score';
 import {
   applyExtraMoves,
+  applyShuffle,
+  specialFor,
   applyHammer,
   applyMove,
   applyRainbowOrb,
@@ -651,5 +657,119 @@ describe('immutability', () => {
     applyGravity(board);
     refillBoard(board, { seed: 4, requirePlayable: false });
     assert.deepEqual(colorsOf(board), colorsOf(copy));
+  });
+});
+
+describe('cosmic powers', () => {
+  const fresh = () =>
+    createGameState(
+      createDefaultLevel({
+        rows: 5,
+        cols: 5,
+        colors: ['cyan'],
+        objectives: [{ id: 'goal', kind: 'score', progress: 0, target: 99999 }],
+      }),
+    );
+  it('creates one power at each threshold and preserves the input board', () => {
+    const path = [0, 1, 2, 3, 4, 9, 8, 7, 6, 5].map((n) => ({
+      row: Math.floor(n / 5),
+      col: n % 5,
+    }));
+    for (const n of [4, 6, 8, 10]) {
+      const p = fresh();
+      const result = applyMove(p, path.slice(0, n));
+      assert.ok(result.accepted);
+      assert.deepEqual(
+        result.state.board.cells
+          .flat()
+          .filter((c) => c.orb?.special)
+          .map((c) => c.orb?.special),
+        [specialFor(n)],
+      );
+      assert.ok(p.board.cells.flat().every((c) => !c.orb?.special));
+    }
+  });
+  it('allows a new color after backtracking to a rainbow start', () => {
+    const p = fresh();
+    p.board.cells[0]![0]!.orb!.special = 'rainbow';
+    p.board.cells[1]![0]!.orb!.color = 'pink';
+    const first = { row: 0, col: 0 };
+    const chain = extendConnection(p.board, startConnection(p.board, first), { row: 0, col: 1 });
+    const back = extendConnection(p.board, chain, first);
+    assert.equal(back.color, null);
+    assert.equal(extendConnection(p.board, back, { row: 1, col: 0 }).color, 'pink');
+  });
+  it('raises and resets the chain multiplier', () => {
+    const p = fresh();
+    const path = [0, 1, 2, 3].map((col) => ({ row: 0, col }));
+    const first = applyMove(p, path).state;
+    const next = applyMove(first, path).state;
+    assert.equal(first.multiplier, 1);
+    assert.equal(next.multiplier, 1.25);
+    for (const cell of next.board.cells.flat()) if (cell.orb) delete cell.orb.special;
+    assert.equal(applyMove(next, path.slice(0, 3)).state.multiplier, 1);
+  });
+  it('resolves nested special blasts only once per orb', () => {
+    const p = fresh();
+    p.board.cells[0]![0]!.orb!.special = 'lightning';
+    p.board.cells[0]![4]!.orb!.special = 'nova';
+    p.board.cells[1]![3]!.orb!.special = 'galaxy';
+    const result = applyHammer(p, { row: 0, col: 0 });
+    assert.equal(result.state.blasts, 3);
+    assert.equal(result.removedCount, 25);
+    assert.equal(result.state.movesUsed, 0);
+  });
+  it('strikes a cross, clears matching colors and shuffles identities', () => {
+    const p = fresh();
+    assert.equal(applyHammer(p, { row: 2, col: 2 }, 'strike').removedCount, 9);
+    p.board.cells[4]![4]!.orb!.color = 'pink';
+    assert.equal(applyHammer(p, { row: 2, col: 2 }, 'rainbow').removedCount, 24);
+    const q = applyShuffle(p).state;
+    assert.notDeepEqual(idsOf(q.board), idsOf(p.board));
+    assert.deepEqual(idsOf(q.board).flat().sort(), idsOf(p.board).flat().sort());
+  });
+  it('counts tile layers, crystals and stars once per action', () => {
+    const p = fresh();
+    p.objectives = (['items', 'layers', 'crystals'] as const).map((kind) => ({
+      id: kind,
+      kind,
+      target: 2,
+      progress: 0,
+    }));
+    const c = p.board.cells[2]![2]!;
+    c.item = true;
+    c.layers = 2;
+    Object.assign(p.board.cells[2]![3]!, { orb: null, obstacle: true, crystal: true });
+    const q = applyHammer(p, c).state;
+    assert.deepEqual(
+      q.objectives.map((o) => o.progress),
+      [1, 1, 1],
+    );
+    assert.deepEqual(
+      applyHammer(q, c).state.objectives.map((o) => o.progress),
+      [1, 2, 1],
+    );
+  });
+  it('provides legal hints and reachable objective counts for every campaign board', () => {
+    for (const definition of LEVELS) {
+      let p = createGameState(createEngineLevelFromDefinition(definition));
+      const cells = p.board.cells.flat();
+      for (const obj of p.objectives) {
+        if (obj.kind === 'items') assert.equal(cells.filter((c) => c.item).length, obj.target);
+        if (obj.kind === 'layers')
+          assert.equal(
+            cells.reduce((n, c) => n + (c.layers ?? 0), 0),
+            obj.target,
+          );
+        if (obj.kind === 'crystals')
+          assert.equal(cells.filter((c) => c.crystal).length, obj.target);
+      }
+      for (let i = 0; i < 6 && p.status === 'playing'; i++) {
+        const result = applyMove(p, findHint(p.board));
+        assert.ok(result.accepted, definition.id);
+        assert.ok(isBoardFilled(result.state.board));
+        p = result.state;
+      }
+    }
   });
 });

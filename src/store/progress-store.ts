@@ -1,3 +1,13 @@
+import {
+  buy,
+  spin,
+  goals,
+  restoreRewards,
+  freshRewards,
+  loseLife,
+  type Product,
+  type Rewards,
+} from '@/game/rewards';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 
@@ -44,6 +54,10 @@ export type LastLevelResult = {
 
 type ProgressState = PlayerProgress &
   DailyRewardState & {
+    rewards: Rewards;
+    buyPack: (id: Product) => boolean;
+    claimPrize: (key: string) => boolean;
+    spinWheel: () => number;
     lastPlayedLevelId: string | null;
     lastResult: LastLevelResult | null;
     hasHydrated: boolean;
@@ -95,6 +109,32 @@ export const useProgressStore = create<ProgressState>()(
     (set, get) => ({
       ...INITIAL_PROGRESS,
       ...INITIAL_DAILY,
+      rewards: freshRewards(),
+      buyPack: (id) => {
+        const patch = buy(get(), id);
+        if (!patch) return false;
+        set(patch);
+        return true;
+      },
+      claimPrize: (key) => {
+        const p = get();
+        const goal = goals(p).find((g) => g.key === key);
+        if (!goal?.ready || p.rewards.claimed.includes(key)) return false;
+        set({
+          coins: p.coins + goal.coins,
+          rewards: { ...p.rewards, claimed: [...p.rewards.claimed, key] },
+        });
+        return true;
+      },
+      spinWheel: () => {
+        const p = get();
+        if (p.getDailyLoginStatus().reason === 'clockRollback') return -1;
+        const result = spin(p);
+        if (!result) return -1;
+        const { index, ...patch } = result;
+        set({ ...patch, lastSeenAt: Date.now() });
+        return index;
+      },
       lastPlayedLevelId: FIRST_LEVEL_ID,
       lastResult: null,
       hasHydrated: false,
@@ -181,6 +221,7 @@ export const useProgressStore = create<ProgressState>()(
       resetProgress: () =>
         set({
           ...createInitialProgress(STARTING_COINS),
+          rewards: freshRewards(),
           ...createDailyRewardState(),
           lastPlayedLevelId: FIRST_LEVEL_ID,
           lastResult: null,
@@ -212,7 +253,7 @@ export const useProgressStore = create<ProgressState>()(
           firstClear: false,
           movesRemaining,
         };
-        set({ lastResult });
+        set({ lastResult, rewards: loseLife(get().rewards) });
         return lastResult;
       },
       setHasHydrated: (value) => set({ hasHydrated: value }),
@@ -221,6 +262,7 @@ export const useProgressStore = create<ProgressState>()(
       name: STORAGE_KEYS.progress,
       storage: createJSONStorage(() => zustandStorage),
       partialize: (state) => ({
+        rewards: state.rewards,
         highestUnlocked: state.highestUnlocked,
         starsByLevel: state.starsByLevel,
         scoresByLevel: state.scoresByLevel,
@@ -241,6 +283,7 @@ export const useProgressStore = create<ProgressState>()(
         return {
           ...current,
           ...restored,
+          rewards: restoreRewards((persisted as Partial<ProgressState>)?.rewards),
           lastResult: current.lastResult,
         };
       },

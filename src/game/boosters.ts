@@ -1,6 +1,6 @@
-export type BoosterId = 'hammer' | 'rainbow' | 'extraMoves';
+export type BoosterId = 'hammer' | 'rainbow' | 'shuffle' | 'strike' | 'extraMoves';
 
-export type TargetingBoosterId = 'hammer' | 'rainbow';
+export type TargetingBoosterId = 'hammer' | 'rainbow' | 'strike';
 
 export type BoosterInventory = Record<BoosterId, number>;
 
@@ -14,12 +14,32 @@ export type BoosterDefinition = {
 
 export const EXTRA_MOVES_AMOUNT = 5;
 
-export const BOOSTER_IDS: readonly BoosterId[] = ['hammer', 'rainbow', 'extraMoves'];
+export const BOOSTER_IDS: readonly BoosterId[] = [
+  'hammer',
+  'rainbow',
+  'shuffle',
+  'strike',
+  'extraMoves',
+];
 
 export const BOOSTERS: Record<BoosterId, BoosterDefinition> = {
+  shuffle: {
+    id: 'shuffle',
+    name: 'Board Shuffle',
+    cost: 45,
+    summary: 'Mix',
+    behavior: 'Mix all free orbs without spending a move.',
+  },
+  strike: {
+    id: 'strike',
+    name: 'Lightning Strike',
+    cost: 95,
+    summary: 'Strike',
+    behavior: 'Tap an orb to clear its row and column.',
+  },
   hammer: {
     id: 'hammer',
-    name: 'Hammer',
+    name: 'Orb Hammer',
     cost: 80,
     summary: 'Remove one orb',
     behavior:
@@ -27,11 +47,10 @@ export const BOOSTERS: Record<BoosterId, BoosterDefinition> = {
   },
   rainbow: {
     id: 'rainbow',
-    name: 'Rainbow Orb',
+    name: 'Rainbow Blast',
     cost: 120,
     summary: 'Match any color',
-    behavior:
-      'Tap Rainbow Orb, then tap one unlocked orb. That orb becomes wild and can join a chain of any color.',
+    behavior: 'Tap a free orb to blast every free orb of that color.',
   },
   extraMoves: {
     id: 'extraMoves',
@@ -45,6 +64,8 @@ export const BOOSTERS: Record<BoosterId, BoosterDefinition> = {
 
 export function createEmptyInventory(): BoosterInventory {
   return {
+    shuffle: 0,
+    strike: 0,
     hammer: 0,
     rainbow: 0,
     extraMoves: 0,
@@ -62,6 +83,8 @@ export function sanitizeInventory(
   value: Partial<BoosterInventory> | null | undefined,
 ): BoosterInventory {
   return {
+    shuffle: clampBoosterCount(value?.shuffle ?? 0),
+    strike: clampBoosterCount(value?.strike ?? 0),
     hammer: clampBoosterCount(value?.hammer ?? 0),
     rainbow: clampBoosterCount(value?.rainbow ?? 0),
     extraMoves: clampBoosterCount(value?.extraMoves ?? 0),
@@ -106,5 +129,5 @@ export function consumeBooster(
 }
 
 export function isTargetingBooster(id: BoosterId): id is TargetingBoosterId {
-  return id === 'hammer' || id === 'rainbow';
+  return id === 'hammer' || id === 'rainbow' || id === 'strike';
 }

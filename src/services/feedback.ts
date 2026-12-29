@@ -45,7 +45,7 @@ function playerFor(cue: SoundCue): AudioPlayer | null {
   }
 
   try {
-    const player = createAudioPlayer(SOUND_SOURCES[cue]);
+    const player = createAudioPlayer(SOUND_SOURCES[cue], { keepAudioSessionActive: true });
     players.set(cue, player);
     return player;
   } catch {
@@ -67,15 +67,17 @@ async function playSound(cue: FeedbackCue, chainLength: number): Promise<void> {
   }
 
   const soundCue: SoundCue =
-    cue === 'invalid'
-      ? 'failure'
-      : cue === 'connection' && chainLength >= 5
-        ? 'connection4'
-        : cue === 'connection' && chainLength === 4
-          ? 'connection3'
-          : cue === 'connection' && chainLength === 3
-            ? 'connection2'
-            : cue;
+    cue === 'combo' && chainLength > 1
+      ? 'levelComplete'
+      : cue === 'invalid'
+        ? 'failure'
+        : cue === 'connection' && chainLength >= 5
+          ? 'connection4'
+          : cue === 'connection' && chainLength === 4
+            ? 'connection3'
+            : cue === 'connection' && chainLength === 3
+              ? 'connection2'
+              : cue;
   const currentGeneration = generation;
   await ensureAudioSession();
   if (currentGeneration !== generation || !isAudioActive()) return;

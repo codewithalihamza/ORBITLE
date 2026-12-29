@@ -164,7 +164,7 @@ export function extendConnection(
 ): Connection {
   const cell = getCell(board, position);
   if (!isSelectableCell(cell) || !cell?.orb) {
-    return cloneConnection(connection);
+    return connection;
   }
 
   if (connection.cells.length === 0) {
@@ -177,38 +177,33 @@ export function extendConnection(
   }
 
   if (positionsEqual(last, position)) {
-    return cloneConnection(connection);
+    return connection;
   }
 
   const previous = connection.cells[connection.cells.length - 2];
   if (previous && positionsEqual(previous, position)) {
-    const cells = connection.cells
-      .slice(0, -1)
-      .map((entry) => ({ row: entry.row, col: entry.col }));
+    const cells = connection.cells.slice(0, -1);
     return {
       cells,
-      color: cells.length > 0 ? connection.color : null,
+      color: cells.some((p) => !isRainbowOrb(getCell(board, p)?.orb)) ? connection.color : null,
     };
   }
 
   if (connection.cells.some((entry) => positionsEqual(entry, position))) {
-    return cloneConnection(connection);
+    return connection;
   }
 
   if (!areCellsAdjacent(last, position)) {
-    return cloneConnection(connection);
+    return connection;
   }
 
   const nextIsRainbow = isRainbowOrb(cell.orb);
   if (connection.color && !nextIsRainbow && cell.orb.color !== connection.color) {
-    return cloneConnection(connection);
+    return connection;
   }
 
   return {
-    cells: [
-      ...connection.cells.map((entry) => ({ row: entry.row, col: entry.col })),
-      { ...position },
-    ],
+    cells: [...connection.cells, { ...position }],
     color: connection.color ?? (nextIsRainbow ? null : cell.orb.color),
   };
 }

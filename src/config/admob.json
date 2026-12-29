@@ -1,5 +1,5 @@
 {
-  "enabled": true,
+  "enabled": false,
   "appIds": {
     "android": "ca-app-pub-6229105036348405~5866755831",
     "ios": "ca-app-pub-3940256099942544~1458002511"

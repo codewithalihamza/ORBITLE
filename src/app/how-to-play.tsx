@@ -19,23 +19,35 @@ const RULES = [
   },
   {
     title: 'Finish the objective',
-    body: 'Each level asks for a score, a color collection, or several colors at once.',
+    body: 'Meet every goal. Clear orbs on stars to collect them and strip outlined tiles one layer at a time.',
   },
   {
     title: 'Watch the move limit',
     body: 'Every successful chain spends one move. Clear the objective before the budget hits zero.',
   },
   {
+    title: 'Build a power',
+    body: 'Link 4 for Lightning (row and column), 6 for Nova (nearby burst), 8 for Rainbow (wild, clears a color) or 10 for Galaxy (all free orbs). Link a power or catch one in a blast to fire it.',
+  },
+  {
+    title: 'Keep a combo going',
+    body: 'Make consecutive chains of four or more or trigger powers to add 25% per step, up to double. Each extra blast in one move adds another 25%.',
+  },
+  {
     title: 'Learn the special cells',
-    body: 'Locked orbs open after a nearby clear. Obstacle cells never hold orbs. Energy orbs add bonus score.',
+    body: 'Clear nearby to break diamond crystals or release locks. Ice takes two hits. Solid hexagons stay put. Energy orbs score extra and count twice.',
   },
   {
     title: 'Chase stars and coins',
-    body: 'Spare moves raise your star rating. The first clear of a level awards its coin reward. Each level also keeps a local high score.',
+    body: 'Each spare move adds 50 energy to your final score. Exchange earned stars for coins without losing your rating. The first clear of a level awards its coin reward. Each level also keeps a local high score.',
   },
   {
     title: 'Spend boosters carefully',
-    body: 'Hammer removes one orb. Rainbow Orb matches any color. Extra Moves adds five moves. Each booster has a coin cost in the shop.',
+    body: 'Hammer removes one orb. Prism clears a color. Strike clears a row and column. Mix shuffles free orbs. +5 adds five moves. Boosters cost no moves.',
+  },
+  {
+    title: 'Refill hearts',
+    body: 'A failed attempt costs one heart. Recover one every 20 minutes or buy a refill with coins. Visit the shop for a daily spin and a chest every five levels.',
   },
   {
     title: 'Come back each day',

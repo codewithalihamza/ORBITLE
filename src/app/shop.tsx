@@ -1,5 +1,8 @@
+import { useState } from 'react';
+import { RewardDeck, type Order } from '@/components/game/reward-deck';
+import Animated, { ZoomIn } from 'react-native-reanimated';
 import { useRouter } from 'expo-router';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { Modal, ScrollView, StyleSheet, View } from 'react-native';
 
 import { CoinMark } from '@/components/art/coin-mark';
 import { GameButton } from '@/components/ui/game-button';
@@ -16,6 +19,12 @@ import { useProgressStore } from '@/store';
 import { palette, spacing } from '@/theme';
 
 export default function ShopScreen() {
+  const [order, ask] = useState<Order | null>(null);
+  const [receipt, show] = useState('');
+  const close = () => {
+    ask(null);
+    show('');
+  };
   const router = useRouter();
   const hydrated = useStoresHydrated();
   const coins = useProgressStore((state) => state.coins);
@@ -51,6 +60,7 @@ export default function ShopScreen() {
       </View>
 
       <ScrollView contentContainerStyle={styles.list} showsVerticalScrollIndicator={false}>
+        <RewardDeck order={ask} />
         <GameText variant="subtitle">Boosters</GameText>
         {BOOSTER_IDS.map((id) => {
           const booster = BOOSTERS[id];
@@ -69,13 +79,12 @@ export default function ShopScreen() {
                 label={canBuy ? `Buy ${booster.name}` : 'Not enough coins'}
                 size="sm"
                 disabled={!canBuy}
-                onPress={() => {
-                  if (purchaseBooster(id)) {
-                    playFeedback('reward');
-                  } else {
-                    playFeedback('invalid');
-                  }
-                }}
+                onPress={() =>
+                  ask({
+                    label: booster.name + ' · ' + booster.cost + ' coins',
+                    confirm: () => purchaseBooster(id),
+                  })
+                }
               />
             </GameCard>
           );
@@ -115,14 +124,51 @@ export default function ShopScreen() {
                 variant={selected ? 'gold' : 'secondary'}
                 disabled={!hydrated || selected || !canBuy}
                 onPress={() => {
-                  const ok = unlocked ? selectTheme(id) : purchaseTheme(id);
-                  playFeedback(ok ? 'reward' : 'invalid');
+                  if (unlocked) playFeedback(selectTheme(id) ? 'reward' : 'invalid');
+                  else
+                    ask({
+                      label: theme.name + ' · ' + theme.cost + ' coins',
+                      confirm: () => purchaseTheme(id),
+                    });
                 }}
               />
             </GameCard>
           );
         })}
       </ScrollView>
+      <Modal visible={!!order || !!receipt} transparent animationType="fade" onRequestClose={close}>
+        <View
+          style={{ flex: 1, justifyContent: 'center', padding: 24, backgroundColor: '#080427df' }}
+        >
+          <GameCard>
+            {receipt ? (
+              <Animated.View entering={ZoomIn}>
+                <GameText align="center" color={palette.gold} variant="subtitle">
+                  {receipt}
+                </GameText>
+              </Animated.View>
+            ) : (
+              <>
+                <GameText variant="subtitle" align="center">
+                  Confirm purchase
+                </GameText>
+                <GameText align="center">{order?.label}</GameText>
+                <GameButton
+                  label="Purchase"
+                  variant="gold"
+                  onPress={() => {
+                    const ok = order?.confirm();
+                    ask(null);
+                    show(ok ? '✦ Purchase complete ✦' : 'Purchase unavailable');
+                    playFeedback(ok ? 'reward' : 'invalid');
+                  }}
+                />
+              </>
+            )}
+            <GameButton label={receipt ? 'Done' : 'Cancel'} variant="ghost" onPress={close} />
+          </GameCard>
+        </View>
+      </Modal>
     </Screen>
   );
 }

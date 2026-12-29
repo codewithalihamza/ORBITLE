@@ -11,9 +11,9 @@ import type {
 
 import { TUTORIAL_LEVELS } from './tutorial-levels';
 
-export const LEVEL_COUNT = 100;
+export const LEVEL_COUNT = 150;
 export const FIRST_LEVEL_ID = '1';
-export const LAST_LEVEL_ID = '100';
+export const LAST_LEVEL_ID = String(LEVEL_COUNT);
 
 const ALL_COLORS: OrbColor[] = ['cyan', 'violet', 'pink', 'orange', 'yellow'];
 
@@ -53,7 +53,7 @@ function chapterFor(index: number): ChapterId {
   if (index <= 60) {
     return 'corona';
   }
-  return 'nova';
+  return index > 100 ? 'eclipse' : 'nova';
 }
 
 function difficultyFor(index: number): DifficultyBand {
@@ -112,7 +112,7 @@ function generatedName(index: number): string {
   const prefix = NAME_PREFIXES[(index - 11) % NAME_PREFIXES.length] ?? 'Orbit';
   const suffix =
     NAME_SUFFIXES[Math.floor((index - 11) / NAME_PREFIXES.length) % NAME_SUFFIXES.length] ?? 'Gate';
-  return `${prefix} ${suffix}`;
+  return (index > 100 ? 'Eclipse ' : '') + `${prefix} ${suffix}`;
 }
 
 function objectiveFor(index: number, colors: readonly OrbColor[]): LevelObjectiveDefinition {
@@ -205,8 +205,10 @@ function pickCells(
 function obstaclesFor(index: number, rows: number, cols: number): LevelObstacle[] {
   const taken = new Set<string>();
   const obstacles: LevelObstacle[] = [];
-  const lockCount = index < 16 ? 1 : index < 31 ? 2 : index < 61 ? 3 : 4;
-  const blockerCount = index < 18 ? 1 : index < 31 ? 2 : index < 61 ? 3 : 5;
+  const lockCount =
+    index >= 131 ? 6 : index > 100 ? 5 : index < 16 ? 1 : index < 31 ? 2 : index < 61 ? 3 : 4;
+  const blockerCount =
+    index >= 141 ? 7 : index >= 116 ? 6 : index < 18 ? 1 : index < 31 ? 2 : index < 61 ? 3 : 5;
   const lockHits = index >= 61 ? 2 : 1;
 
   for (const cell of pickCells(index * 1301 + 17, lockCount, rows, cols, taken)) {
@@ -240,7 +242,7 @@ function energyChanceFor(index: number): number {
   if (index <= 60) {
     return 0.07;
   }
-  return 0.09;
+  return index > 100 ? 0.08 - Math.floor((index - 101) / 10) * 0.01 : 0.09;
 }
 
 function buildGeneratedLevel(index: number): LevelDefinition {
@@ -255,7 +257,8 @@ function buildGeneratedLevel(index: number): LevelDefinition {
     id: String(index),
     index,
     chapterId: chapterFor(index),
-    indexInChapter: index <= 30 ? index - 10 : index <= 60 ? index - 30 : index - 60,
+    indexInChapter:
+      index <= 30 ? index - 10 : index <= 60 ? index - 30 : index > 100 ? index - 100 : index - 60,
     name: generatedName(index),
     rows,
     cols,

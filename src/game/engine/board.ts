@@ -100,6 +100,10 @@ export function cloneCell(cell: Cell): Cell {
     row: cell.row,
     col: cell.col,
     orb: cell.orb ? cloneOrb(cell.orb) : null,
+    frozen: cell.frozen,
+    item: cell.item,
+    crystal: cell.crystal,
+    layers: cell.layers,
     obstacle: cell.obstacle,
     locked: cell.locked,
     lockHits: cell.lockHits,
@@ -212,6 +216,9 @@ function selectableOrb(cell: Cell | null): Orb | null {
 }
 
 export function hasValidMove(board: Board): boolean {
+  return findHint(board).length > 0;
+}
+export function findHint(board: Board): CellPosition[] {
   for (let row = 0; row < board.rows; row += 1) {
     for (let col = 0; col < board.cols; col += 1) {
       const start = { row, col };
@@ -232,14 +239,14 @@ export function hasValidMove(board: Board): boolean {
           }
           const thirdOrb = selectableOrb(getCell(board, third));
           if (thirdOrb && pathSharesMatchColor([startOrb, secondOrb, thirdOrb])) {
-            return true;
+            return [start, second, third];
           }
         }
       }
     }
   }
 
-  return false;
+  return [];
 }
 
 export function findGeometricPath(
@@ -459,8 +466,7 @@ export function shuffleBoardColors(board: Board, rng: RandomSource): Board {
     if (!current || !swap) {
       continue;
     }
-    occupied[index] = swap;
-    occupied[swapIndex] = current;
+    [current.orb, swap.orb] = [swap.orb, current.orb];
   }
 
   for (const entry of occupied) {
@@ -514,6 +520,10 @@ export function unlockAdjacentLocks(board: Board, cleared: readonly CellPosition
       touched.add(key);
 
       const cell = getCell(next, neighbor);
+      if (cell?.crystal) {
+        cell.obstacle = false;
+        cell.crystal = false;
+      }
       if (!cell?.locked) {
         continue;
       }
@@ -521,6 +531,7 @@ export function unlockAdjacentLocks(board: Board, cleared: readonly CellPosition
       cell.lockHits = Math.max(0, cell.lockHits - 1);
       if (cell.lockHits <= 0) {
         cell.locked = false;
+        cell.frozen = false;
         cell.lockHits = 0;
       }
     }

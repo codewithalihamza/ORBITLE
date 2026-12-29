@@ -26,4 +26,10 @@ export const CHAPTERS: ChapterDefinition[] = [
     subtitle: 'Advanced systems that demand long chains and careful planning.',
     accent: palette.violet,
   },
+  {
+    id: 'eclipse',
+    name: 'Eclipse Reach',
+    subtitle: 'Cross dense ice fields and recover lost stars.',
+    accent: palette.coral,
+  },
 ];
