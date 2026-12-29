@@ -51,7 +51,7 @@ if (adsEnabled) {
 }
 
 export default ({ config }: ConfigContext): ExpoConfig => ({
-  owner: 'baawaai',
+  owner: 'alihamzazaidis-team',
   name: 'ORBITLE',
   slug: 'orbitle',
   version: '1.0.1',
@@ -87,7 +87,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   extra: {
     ...config?.extra,
     eas: {
-      projectId: '86092bde-074c-4376-adde-4c9a24f773f1',
+      projectId: '753b3f8d-1568-4056-bae7-fbfca60840fb',
     },
     ads: {
       enabled: adsEnabled,
