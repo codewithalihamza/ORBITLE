@@ -114,7 +114,14 @@ export interface GameState {
   energyOrbChance: number;
 }
 
+// Transient visual events. These never enter the saved GameState.
+export interface BlastEvent extends CellPosition {
+  kind: Exclude<SpecialOrbKind, 'energy'>;
+  id: string;
+  targets: (CellPosition & { id: string })[];
+}
 export interface MoveResult {
+  events?: BlastEvent[];
   accepted: boolean;
   reason: ConnectionInvalidReason | 'levelOver' | null;
   scoreGained: number;
@@ -125,6 +132,7 @@ export interface MoveResult {
 export type BoosterInvalidReason = 'levelOver' | 'invalidTarget' | 'alreadyRainbow';
 
 export interface BoosterResult {
+  events?: BlastEvent[];
   accepted: boolean;
   reason: BoosterInvalidReason | null;
   scoreGained: number;

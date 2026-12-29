@@ -70,7 +70,10 @@ export function useOrbTransition(board: Board, layout: GridLayout, reducedMotion
   const fromSnapshot = useSharedValue<TransitionSnapshot>({});
   const toSnapshot = useSharedValue<TransitionSnapshot>({});
 
-  const popProgress = useSharedValue(1);
+  const popProgress = useSharedValue(0);
+  const timing = usePuzzleStore((s) => s.moveFeedback?.timing);
+  const refill = timing?.refill ?? 165;
+
   const previousBoard = useRef(board);
 
   const syncStatic = useCallback(() => {
@@ -137,9 +140,8 @@ export function useOrbTransition(board: Board, layout: GridLayout, reducedMotion
     popProgress.value = 0;
     setBurstSprites(removed);
 
-    const cascade = removed.some((s) => s.special && s.special !== 'energy');
     progress.value = withDelay(
-      removed.length ? (cascade ? 155 : 105) : 0,
+      removed.length ? refill : 0,
       withTiming(
         1,
         {
@@ -151,17 +153,19 @@ export function useOrbTransition(board: Board, layout: GridLayout, reducedMotion
         },
       ),
     );
-    popProgress.value = withDelay(
-      20,
-      withTiming(1, { duration: cascade ? 235 : 145, easing: Easing.linear }, (finished) => {
-        if (finished) runOnJS(clearBurst)();
-      }),
-    );
-
+    if (removed.length)
+      popProgress.value = withTiming(
+        refill,
+        { duration: refill, easing: Easing.linear },
+        (finished) => {
+          if (finished) runOnJS(clearBurst)();
+        },
+      );
     previousBoard.current = board;
   }, [
     board,
     clearBurst,
+    refill,
     finishTransition,
     fromSnapshot,
     layout,
@@ -181,6 +185,7 @@ export function useOrbTransition(board: Board, layout: GridLayout, reducedMotion
 
   return {
     sprites: renderSprites,
+    timing: burstSprites.length && !reducedMotion ? timing : undefined,
     bursts: reducedMotion
       ? []
       : burstSprites

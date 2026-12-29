@@ -1,6 +1,3 @@
-import { useState } from 'react';
-import { BOOSTERS, type BoosterId } from '@/game/boosters';
-import { BoosterBar } from '@/components/game/booster-bar';
 import { lives } from '@/game/rewards';
 import { LinearGradient } from 'expo-linear-gradient';
 import Animated, { FadeInDown } from 'react-native-reanimated';
@@ -20,8 +17,6 @@ import { useProgressStore } from '@/store';
 import { palette, spacing } from '@/theme';
 
 export default function LevelsScreen() {
-  const [pick, choose] = useState<BoosterId | null>(null);
-  const boosters = useProgressStore((s) => s.boosters);
   const router = useRouter();
   const hydrated = useStoresHydrated();
   const coins = useProgressStore((state) => state.coins);
@@ -64,14 +59,6 @@ export default function LevelsScreen() {
       </View>
 
       <HeartMeter />
-      <GameText align="center" variant="caption" color={palette.gold}>
-        {pick ? BOOSTERS[pick].name + ' · Tap again to cancel' : 'Optional starting booster'}
-      </GameText>
-      <BoosterBar
-        counts={boosters}
-        targeting={pick}
-        onPress={(id) => (boosters[id] ? choose(id === pick ? null : id) : router.push('/shop'))}
-      />
       <FlatList
         key={hydrated ? 'ready' : 'loading'}
         initialScrollIndex={hydrated ? Math.max(0, highestUnlocked - 2) : 0}
@@ -127,9 +114,8 @@ export default function LevelsScreen() {
                   }
                   router.push({
                     pathname: '/play/[levelId]',
-                    params: { levelId: level.id, ...(pick ? { booster: pick } : {}) },
+                    params: { levelId: level.id },
                   });
-                  choose(null);
                 }}
                 style={{
                   flexDirection: side ? 'row' : 'row-reverse',

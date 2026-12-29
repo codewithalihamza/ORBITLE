@@ -1,3 +1,4 @@
+import { planBlasts, type BlastTiming } from '@/game/visual/blast-timing';
 import { create } from 'zustand';
 import { createJSONStorage, persist, type PersistStorage } from 'zustand/middleware';
 import { useProgressStore } from './progress-store';
@@ -31,7 +32,7 @@ type PuzzleState = {
   isPaused: boolean;
   isResolvingMove: boolean;
   hasHydrated: boolean;
-  moveFeedback: { id: number; score: number; count: number } | null;
+  moveFeedback: { id: number; score: number; count: number; timing: BlastTiming } | null;
   lastInvalidReason:
     ConnectionInvalidReason | 'levelOver' | 'invalidTarget' | 'alreadyRainbow' | null;
   targetingBooster: TargetingBoosterId | null;
@@ -165,6 +166,7 @@ export const usePuzzleStore = create<PuzzleState>()(
                   id: (get().moveFeedback?.id ?? 0) + 1,
                   score: result.scoreGained,
                   count: result.removedCount,
+                  timing: planBlasts(result.events),
                 }
               : get().moveFeedback,
           lastInvalidReason: result.accepted ? null : result.reason,
@@ -196,6 +198,7 @@ export const usePuzzleStore = create<PuzzleState>()(
                   id: (get().moveFeedback?.id ?? 0) + 1,
                   score: result.scoreGained,
                   count: result.removedCount,
+                  timing: planBlasts(result.events),
                 }
               : get().moveFeedback,
           lastInvalidReason: result.accepted ? null : result.reason,

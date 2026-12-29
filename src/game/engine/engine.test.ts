@@ -1,5 +1,6 @@
 /// <reference types="node" />
 
+import { planBlasts } from '../visual/blast-timing';
 import { LEVELS } from '../data/levels';
 import { createEngineLevelFromDefinition } from '../data/puzzle-config';
 
@@ -716,8 +717,38 @@ describe('cosmic powers', () => {
     p.board.cells[1]![3]!.orb!.special = 'galaxy';
     const result = applyHammer(p, { row: 0, col: 0 });
     assert.equal(result.state.blasts, 3);
+    const timing = planBlasts(result.events);
+    assert.deepEqual(
+      timing.pulses.map((w) => w.kind),
+      ['lightning', 'nova', 'galaxy'],
+    );
+    assert.deepEqual(
+      timing.pulses.map((w) => w.targets.length),
+      [9, 4, 25],
+    );
+    assert.equal(Object.keys(timing.popAt).length, 25);
+    for (const [i, wave] of timing.pulses.entries()) {
+      assert.ok(wave.at > (timing.pulses[i - 1]?.at ?? 0));
+      assert.equal(timing.popAt[wave.id], wave.at);
+    }
+    assert.ok(Math.max(...Object.values(timing.popAt)) + 125 < timing.refill);
+    assert.ok(!('events' in result.state));
+
     assert.equal(result.removedCount, 25);
     assert.equal(result.state.movesUsed, 0);
+  });
+  it('reports the exact activated color and excludes locked targets', () => {
+    const p = fresh();
+    p.board.cells[0]![0]!.orb!.color = 'pink';
+    p.board.cells[0]![1]!.locked = true;
+    const result = applyHammer(p, { row: 2, col: 2 }, 'rainbow');
+    const timing = planBlasts(result.events);
+    assert.equal(timing.pulses.length, 1);
+    assert.equal(timing.pulses[0]!.kind, 'rainbow');
+    assert.equal(Object.keys(timing.popAt).length, 23);
+    assert.equal(timing.popAt[p.board.cells[0]![1]!.orb!.id], undefined);
+    assert.equal(timing.popAt[p.board.cells[0]![0]!.orb!.id], undefined);
+    assert.equal(planBlasts([]).pulses.length, 0);
   });
   it('strikes a cross, clears matching colors and shuffles identities', () => {
     const p = fresh();

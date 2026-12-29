@@ -5,7 +5,7 @@ import { Canvas, Circle, Group, Path, RoundedRect, Skia } from '@shopify/react-n
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import { runOnJS, useDerivedValue, useSharedValue } from 'react-native-reanimated';
 
-import { OrbBurst } from './orb-burst';
+import { PowerPulse, OrbBurst } from './orb-burst';
 import { PuzzleOrb } from './puzzle-orb';
 import { useOrbTransition } from './use-orb-transition';
 import { isSelectableCell } from '@/game/engine/board';
@@ -141,7 +141,7 @@ function PuzzleBoardCanvasComponent({ size }: PuzzleBoardCanvasProps) {
         if (cell && isSelectableCell(board.cells[cell.row]?.[cell.col])) {
           const result = applyTargetedBooster(cell);
           if (result?.accepted) {
-            playFeedback('booster');
+            if (reducedMotion || !result.events?.length) playFeedback('booster');
           } else {
             playFeedback('invalid');
           }
@@ -155,6 +155,7 @@ function PuzzleBoardCanvasComponent({ size }: PuzzleBoardCanvasProps) {
       }
     },
     [
+      reducedMotion,
       applyTargetedBooster,
       board,
       boosters,
@@ -209,6 +210,7 @@ function PuzzleBoardCanvasComponent({ size }: PuzzleBoardCanvasProps) {
       const result = commitSelection(useSelectionStore.getState().connection);
       clearSelection();
       if (result?.accepted) {
+        if (!reducedMotion && result.events?.length) return;
         if (result.state.blasts || result.removedCount >= COMBO_CHAIN_LENGTH) {
           playFeedback('combo', result.state.blasts ?? 0);
         } else {
@@ -221,6 +223,7 @@ function PuzzleBoardCanvasComponent({ size }: PuzzleBoardCanvasProps) {
     [
       board,
       clearSelection,
+      reducedMotion,
       commitSelection,
       gameState?.status,
       isPaused,
@@ -338,9 +341,7 @@ function PuzzleBoardCanvasComponent({ size }: PuzzleBoardCanvasProps) {
               return (
                 <OrbBurst
                   key={`burst-${sprite.id}`}
-                  special={sprite.special}
-                  size={size}
-                  delay={index * 0.027}
+                  delay={transition.timing?.popAt[sprite.id] ?? index * 2}
                   x={center.x}
                   y={center.y}
                   radius={layout.orbRadius}
@@ -359,6 +360,7 @@ function PuzzleBoardCanvasComponent({ size }: PuzzleBoardCanvasProps) {
                   motionProgress={transition.progress}
                   popProgress={transition.popProgress}
                   popping={!transition.activeIds.has(sprite.id)}
+                  popAt={transition.timing?.popAt[sprite.id] ?? 0}
                   fromSnapshot={transition.fromSnapshot}
                   toSnapshot={transition.toSnapshot}
 
@@ -368,10 +370,14 @@ function PuzzleBoardCanvasComponent({ size }: PuzzleBoardCanvasProps) {
                 />
               );
             })}
+            {transition.timing?.pulses.map((pulse, i) => (
+              <PowerPulse key={i} pulse={pulse} layout={layout} clock={transition.popProgress} />
+            ))}
             <SelectionRings layout={layout} />
           </Canvas>
           <Markers
             board={board}
+            settling={isResolvingMove}
             layout={layout}
             busy={isPaused || isResolvingMove || !!targetingBooster}
           />

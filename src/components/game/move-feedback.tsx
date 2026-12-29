@@ -5,6 +5,7 @@ import Animated, {
   useSharedValue,
   withDelay,
   withTiming,
+  withSequence,
 } from 'react-native-reanimated';
 import { GameText } from '@/components/ui/game-text';
 import { usePuzzleStore, useSettingsStore } from '@/store';
@@ -13,34 +14,55 @@ import { palette } from '@/theme';
 export function MoveFeedback() {
   const feedback = usePuzzleStore((state) => state.moveFeedback);
   return feedback ? (
-    <ScoreBurst key={feedback.id} score={feedback.score} count={feedback.count} />
+    <ScoreBurst
+      key={feedback.id}
+      score={feedback.score}
+      count={feedback.count}
+      delay={feedback.timing.pulses.at(-1)?.at ?? 0}
+    />
   ) : null;
 }
 
-function ScoreBurst({ score, count }: { score: number; count: number }) {
+function ScoreBurst({ score, count, delay }: { score: number; count: number; delay: number }) {
   const reducedMotion = useSettingsStore((state) => state.reducedMotion);
-  const progress = useSharedValue(0);
+  const progress = useSharedValue(delay && !reducedMotion ? -1 : 0);
   useEffect(() => {
-    progress.value = withDelay(180, withTiming(1, { duration: reducedMotion ? 600 : 1100 }));
-  }, [progress, reducedMotion]);
+    progress.value = withDelay(
+      reducedMotion ? 0 : delay,
+      withSequence(
+        withTiming(0, { duration: 55 }),
+        withTiming(1, { duration: reducedMotion ? 600 : 1000 }),
+      ),
+    );
+  }, [progress, reducedMotion, delay]);
   const style = useAnimatedStyle(() => ({
-    opacity: 1 - progress.value,
-    transform: [{ translateY: reducedMotion ? 0 : -progress.value * 36 }],
+    opacity: progress.value < 0 ? Math.max(0, 1 + progress.value) : 1 - progress.value,
+    transform: [{ translateY: reducedMotion ? 0 : -Math.max(0, progress.value) * 36 }],
   }));
   const combo = usePuzzleStore((s) => s.gameState?.multiplier ?? 1);
-  const blasts = usePuzzleStore((s) => s.gameState?.blasts ?? 0);
+  const pulses = usePuzzleStore((s) => s.moveFeedback?.timing.pulses);
+  const power = pulses?.[0]?.kind;
+  const titles = {
+    lightning: 'Lightning!',
+    nova: 'Super Nova!',
+    rainbow: 'Rainbow Blast!',
+    galaxy: 'Galaxy!',
+  };
+
   const label =
-    blasts > 1
+    (pulses?.length ?? 0) > 1
       ? 'Galactic Combo!'
-      : count >= 12
-        ? 'Galactic Combo!'
-        : count >= 9
-          ? 'Super Nova!'
-          : count >= 6
-            ? 'Amazing!'
-            : count >= 4
-              ? 'Nice!'
-              : '';
+      : power
+        ? titles[power]
+        : count >= 12
+          ? 'Galactic Combo!'
+          : count >= 9
+            ? 'Super Nova!'
+            : count >= 6
+              ? 'Amazing!'
+              : count >= 4
+                ? 'Nice!'
+                : '';
   return (
     <Animated.View
       pointerEvents="none"

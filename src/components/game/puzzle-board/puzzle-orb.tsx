@@ -13,6 +13,7 @@ type PuzzleOrbProps = {
   motionProgress: SharedValue<number>;
   popProgress: SharedValue<number>;
   popping: boolean;
+  popAt: number;
   fromSnapshot: SharedValue<TransitionSnapshot>;
   toSnapshot: SharedValue<TransitionSnapshot>;
 
@@ -28,6 +29,7 @@ export const PuzzleOrb = memo(function PuzzleOrb({
   motionProgress,
   popProgress,
   popping,
+  popAt,
   fromSnapshot,
   toSnapshot,
 
@@ -42,10 +44,11 @@ export const PuzzleOrb = memo(function PuzzleOrb({
     const start = a ?? b!,
       end = b ?? a!;
     const mix = popping ? 0 : motionProgress.value;
-    const t = popping ? popProgress.value : 0;
+    const t = popping ? Math.min(1, Math.max(0, (popProgress.value - popAt) / 125)) : 0;
+    const born = special && start.scale < 1 ? Math.max(0, 1 - Math.abs(mix - 0.8) * 5) * 0.24 : 0;
     const scale = popping
       ? Math.max(0.001, (1 - t * t) * (1 + 0.42 * t))
-      : start.scale + (1 - start.scale) * mix;
+      : start.scale + (1 - start.scale) * mix + born;
     return [
       { translateX: start.x + (end.x - start.x) * mix },
       { translateY: start.y + (end.y - start.y) * mix },

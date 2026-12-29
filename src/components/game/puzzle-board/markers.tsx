@@ -9,10 +9,12 @@ export const Markers = memo(function Markers({
   board,
   layout,
   busy,
+  settling,
 }: {
   board: Board;
   layout: GridLayout;
   busy: boolean;
+  settling: boolean;
 }) {
   const dragging = useSelectionStore((s) => s.connection.cells.length > 0);
   const [hint, show] = useState<CellPosition[]>([]);
@@ -26,7 +28,13 @@ export const Markers = memo(function Markers({
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill}>
       {board.cells.flat().map((c) => {
-        const mark = c.crystal ? '◆' : c.frozen ? '❄' : c.orb?.special ? glyph[c.orb.special] : '';
+        const mark = c.crystal
+          ? '◆'
+          : c.frozen
+            ? '❄'
+            : !settling && c.orb?.special
+              ? glyph[c.orb.special]
+              : '';
         const i = hint.findIndex((p) => p.row === c.row && p.col === c.col);
         if (!mark && !c.item && !c.layers && i < 0 && !c.obstacle) return null;
         const { x, y } = cellCenter(layout, c);

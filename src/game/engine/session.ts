@@ -29,6 +29,7 @@ import { createSeededRng, normalizeSeed } from './rng';
 import { calculateScore, countEnergyOrbs } from './score';
 import { EXTRA_MOVES_AMOUNT } from '../boosters';
 import type {
+  BlastEvent,
   BoosterResult,
   CellPosition,
   Connection,
@@ -294,7 +295,7 @@ function detonate(
   const hits = new Set<(typeof all)[number]>();
   const first = connection.cells[0]!;
   for (const p of connection.cells) hits.add(getCell(board, p)!);
-  let blasts = 0;
+  const events: BlastEvent[] = [];
   // Set iteration visits newly added cells once, even for overlapping blasts.
   for (const cell of hits) {
     const kinds = [cell.orb?.special];
@@ -302,7 +303,14 @@ function detonate(
       kinds.push(tool === 'strike' ? 'lightning' : 'rainbow');
     for (const kind of kinds) {
       if (!kind || kind === 'energy') continue;
-      blasts++;
+      const event: BlastEvent = {
+        id: cell.orb!.id,
+        row: cell.row,
+        col: cell.col,
+        kind,
+        targets: [],
+      };
+      events.push(event);
       for (const other of all) {
         if (!isSelectableCell(other)) continue;
         const dx = Math.abs(other.col - cell.col),
@@ -312,11 +320,14 @@ function detonate(
           (kind === 'lightning' && (!dx || !dy)) ||
           (kind === 'nova' && dx <= 1 && dy <= 1) ||
           (kind === 'rainbow' && other.orb?.color === (connection.color ?? cell.orb?.color))
-        )
+        ) {
+          event.targets.push({ row: other.row, col: other.col, id: other.orb!.id });
           hits.add(other);
+        }
       }
     }
   }
+  const blasts = events.length;
   const cells = [...hits];
   const removedOrbs = collectOrbs(state, { cells, color: connection.color });
   let items = 0,
@@ -369,6 +380,7 @@ function detonate(
     state: next,
     scoreGained: next.score - state.score,
     removedCount: hits.size,
+    events,
   };
 }
 
