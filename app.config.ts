@@ -54,7 +54,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   owner: 'baawaai',
   name: 'ORBITLE',
   slug: 'orbitle',
-  version: '1.0.0',
+  version: '1.0.1',
   orientation: 'portrait',
   icon: './assets/images/orbitle-app-logo.png',
   scheme: 'orbitle',
@@ -66,6 +66,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   },
   android: {
     package: 'com.orbitle.game',
+    versionCode: 18,
     adaptiveIcon: {
       backgroundColor: '#0C0828',
       foregroundImage: './assets/images/orbitle-adaptive-foreground.png',
